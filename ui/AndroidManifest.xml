@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The AviumUI Project
+  SPDX-License-Identifier: Apache-2.0
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.avium.loshalshim.settings"
+    android:sharedUserId="android.uid.system">
+
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/los_app_label"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.LosHalShimSettings">
+
+        <activity
+            android:name=".LiveDisplayActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:label="@string/los_livedisplay_title" />
+
+        <activity
+            android:name=".ChargingControlActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:label="@string/los_charging_control_title" />
+
+        <activity
+            android:name=".PowerShareActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:label="@string/los_powershare_title" />
+
+        <activity
+            android:name=".TouchGesturesActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:label="@string/los_touch_gestures_title" />
+
+        <activity
+            android:name=".AccessoriesActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:label="@string/los_accessories_title" />
+    </application>
+</manifest>
