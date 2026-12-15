@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The AviumUI Project
+  SPDX-License-Identifier: Apache-2.0
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.avium.loshalshim.settings"
+    android:sharedUserId="android.uid.system">
+
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/los_app_label"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.LosHalShimSettings">
+
+        <activity
+            android:name=".LiveDisplayActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:label="@string/los_livedisplay_title" />
+
+        <activity
+            android:name=".ChargingControlActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:label="@string/los_charging_control_title" />
+
+        <activity
+            android:name=".PowerShareActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:label="@string/los_powershare_title" />
+
+        <activity
+            android:name=".TouchGesturesActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:label="@string/los_touch_gestures_title" />
+
+        <activity
+            android:name=".AccessoriesActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:label="@string/los_accessories_title" />
+
+        <activity
+            android:name=".tiles.TilePreferencesRouterActivity"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".tiles.ReadingModeTileService"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_reading_mode"
+            android:label="@string/qs_los_reading_mode_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.AntiFlickerTileService"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_anti_flicker"
+            android:label="@string/qs_los_anti_flicker_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.LiveDisplayTileService"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_livedisplay"
+            android:label="@string/qs_los_livedisplay_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.PowerShareTileService"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_powershare"
+            android:label="@string/qs_los_powershare_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.HighTouchPollingRateTileService"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_touch_polling"
+            android:label="@string/qs_los_touch_polling_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
