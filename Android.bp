@@ -1,0 +1,208 @@
+// Copyright (C) 2026 The AviumUI Project
+// SPDX-License-Identifier: Apache-2.0
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+// ===========================================================================
+// Frozen VINTF AIDL Java Stubs (wire-identical to vendor.lineage.* HALs)
+// ===========================================================================
+
+java_genrule {
+    name: "loshalshim-livedisplay-aidl-srcjar",
+    tools: [
+        "aidl",
+        "soong_zip",
+    ],
+    srcs: ["hal_aidl/livedisplay/vendor/lineage/livedisplay/*.aidl"],
+    out: ["vendor.lineage.livedisplay-V1.srcjar"],
+    cmd: "mkdir -p $(genDir)/src && " +
+        "$(location aidl) --lang=java --structured --stability=vintf --min_sdk_version=35 " +
+        "--version=1 --hash=1cf17f6e8d1bc4b3fe962ea0144d00e414201811 " +
+        "-Ipackages/modules/LosHalShim/hal_aidl/livedisplay " +
+        "-o $(genDir)/src $(in) && " +
+        "$(location soong_zip) -jar -o $(out) -C $(genDir)/src -D $(genDir)/src",
+}
+
+java_genrule {
+    name: "loshalshim-touch-aidl-srcjar",
+    tools: [
+        "aidl",
+        "soong_zip",
+    ],
+    srcs: ["hal_aidl/touch/vendor/lineage/touch/*.aidl"],
+    out: ["vendor.lineage.touch-V1.srcjar"],
+    cmd: "mkdir -p $(genDir)/src && " +
+        "$(location aidl) --lang=java --structured --stability=vintf --min_sdk_version=35 " +
+        "--version=1 --hash=b868107791478ef97bb468839375758fbc460e51 " +
+        "-Ipackages/modules/LosHalShim/hal_aidl/touch " +
+        "-o $(genDir)/src $(in) && " +
+        "$(location soong_zip) -jar -o $(out) -C $(genDir)/src -D $(genDir)/src",
+}
+
+java_genrule {
+    name: "loshalshim-health-aidl-srcjar",
+    tools: [
+        "aidl",
+        "soong_zip",
+    ],
+    srcs: ["hal_aidl/health/vendor/lineage/health/*.aidl"],
+    out: ["vendor.lineage.health-V2.srcjar"],
+    cmd: "mkdir -p $(genDir)/src && " +
+        "$(location aidl) --lang=java --structured --stability=vintf --min_sdk_version=35 " +
+        "--version=2 --hash=745393651c0a97dde18e89afa9d77409b4896bc2 " +
+        "-Ipackages/modules/LosHalShim/hal_aidl/health " +
+        "-o $(genDir)/src $(in) && " +
+        "$(location soong_zip) -jar -o $(out) -C $(genDir)/src -D $(genDir)/src",
+}
+
+java_genrule {
+    name: "loshalshim-accessories-aidl-srcjar",
+    tools: [
+        "aidl",
+        "soong_zip",
+    ],
+    srcs: ["hal_aidl/accessories/vendor/lineage/accessories/**/*.aidl"],
+    out: ["vendor.lineage.accessories-V1.srcjar"],
+    cmd: "mkdir -p $(genDir)/src && " +
+        "$(location aidl) --lang=java --structured --stability=vintf --min_sdk_version=35 " +
+        "--version=1 --hash=e2af4feeb2371e3e22b6b0c796c3d94f95f3fa4d " +
+        "-Ipackages/modules/LosHalShim/hal_aidl/accessories " +
+        "-o $(genDir)/src $(in) && " +
+        "$(location soong_zip) -jar -o $(out) -C $(genDir)/src -D $(genDir)/src",
+}
+
+java_genrule {
+    name: "loshalshim-powershare-aidl-srcjar",
+    tools: [
+        "aidl",
+        "soong_zip",
+    ],
+    srcs: ["hal_aidl/powershare/vendor/lineage/powershare/*.aidl"],
+    out: ["vendor.lineage.powershare-V1.srcjar"],
+    cmd: "mkdir -p $(genDir)/src && " +
+        "$(location aidl) --lang=java --structured --stability=vintf --min_sdk_version=35 " +
+        "--version=1 --hash=541fd2c007998d6584e9474f02dfe12c214d6701 " +
+        "-Ipackages/modules/LosHalShim/hal_aidl/powershare " +
+        "-o $(genDir)/src $(in) && " +
+        "$(location soong_zip) -jar -o $(out) -C $(genDir)/src -D $(genDir)/src",
+}
+
+java_library {
+    name: "loshalshim-vintf-aidl",
+    srcs: [
+        ":loshalshim-livedisplay-aidl-srcjar",
+        ":loshalshim-touch-aidl-srcjar",
+        ":loshalshim-health-aidl-srcjar",
+        ":loshalshim-accessories-aidl-srcjar",
+        ":loshalshim-powershare-aidl-srcjar",
+    ],
+    libs: [
+        "framework",
+    ],
+    sdk_version: "core_platform",
+    apex_available: [
+        "//apex_available:platform",
+        "com.avium.loshalshim",
+    ],
+}
+
+// ===========================================================================
+// Static Client SDK Library (linked at build time by privileged system apps;
+// NOT exposed as a public shared library to user apps)
+// ===========================================================================
+
+java_library {
+    name: "org.avium.loshalshim",
+    srcs: [
+        "sdk/java/**/*.java",
+        "sdk/java/**/*.aidl",
+    ],
+    aidl: {
+        local_include_dirs: ["sdk/java"],
+    },
+    static_libs: [
+        "loshalshim-vintf-aidl",
+    ],
+    libs: [
+        "framework",
+        "androidx.annotation_annotation",
+    ],
+    sdk_version: "core_platform",
+    apex_available: [
+        "//apex_available:platform",
+        "com.avium.loshalshim",
+    ],
+}
+
+// ===========================================================================
+// System Server Services (loaded via SYSTEMSERVERCLASSPATH from APEX)
+// ===========================================================================
+
+java_library {
+    name: "service-avium-loshalshim",
+    srcs: [
+        "service/java/**/*.java",
+    ],
+    defaults: [
+        "framework-system-server-module-defaults",
+        "platform_service_defaults",
+    ],
+    static_libs: [
+        "org.avium.loshalshim",
+    ],
+    libs: [
+        "framework",
+        "services.core",
+        "androidx.annotation_annotation",
+    ],
+    sdk_version: "core_platform",
+    apex_available: ["com.avium.loshalshim"],
+    installable: true,
+}
+
+// ===========================================================================
+// com.avium.loshalshim Platform APEX (service-only, zero PackageManager apps)
+// ===========================================================================
+
+apex_key {
+    name: "com.avium.loshalshim.key",
+    public_key: "com.avium.loshalshim.avbpubkey",
+    private_key: "com.avium.loshalshim.pem",
+}
+
+android_app_certificate {
+    name: "com.avium.loshalshim.certificate",
+    certificate: "com.avium.loshalshim",
+}
+
+systemserverclasspath_fragment {
+    name: "com.avium.loshalshim-systemserverclasspath-fragment",
+    contents: ["service-avium-loshalshim"],
+    apex_available: ["com.avium.loshalshim"],
+}
+
+apex {
+    name: "com.avium.loshalshim",
+    updatable: false,
+    future_updatable: false,
+    platform_apis: true,
+    manifest: "apex_manifest.json",
+    androidManifest: "AndroidManifest.xml",
+    file_contexts: ":com.avium.loshalshim-file_contexts",
+    key: "com.avium.loshalshim.key",
+    certificate: ":com.avium.loshalshim.certificate",
+    systemserverclasspath_fragments: [
+        "com.avium.loshalshim-systemserverclasspath-fragment",
+    ],
+}
+
+vintf_compatibility_matrix {
+    name: "framework_compatibility_matrix.loshalshim.xml",
+    stem: "compatibility_matrix.loshalshim.xml",
+    srcs: [
+        "vintf/compatibility_matrix.loshalshim.xml",
+    ],
+    system_ext_specific: true,
+}
