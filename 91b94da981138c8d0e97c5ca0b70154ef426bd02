@@ -1,0 +1,106 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "90fb6081_89254e75",
+        "filename": "service/java/org/avium/server/loshalshim/common/UserContentObserver.java",
+        "patchSetId": 5
+      },
+      "lineNbr": 27,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:28Z",
+      "side": 1,
+      "message": "直接继承 IUserSwitchObserver.Stub 且 onBeforeUserSwitching/onUserSwitching 未调用 reply.sendResult(null)，会导致每次切换用户被 UserController 阻塞至超时；建议改为继承 android.app.UserSwitchObserver 或显式发送回调。",
+      "revId": "91b94da981138c8d0e97c5ca0b70154ef426bd02",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "de9537b1_31bb6667",
+        "filename": "service/java/org/avium/server/loshalshim/display/LiveDisplayService.java",
+        "patchSetId": 5
+      },
+      "lineNbr": 361,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:28Z",
+      "side": 1,
+      "message": "getPictureAdjustment() 及第 372 行 getDefaultPictureAdjustment() 遗漏了 LosHalShimResources.enforcePrivilegedCaller(mContext, TAG) 权限校验，请补齐以与其他 Stub 方法保持一致。",
+      "revId": "91b94da981138c8d0e97c5ca0b70154ef426bd02",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "8a486897_3aabb9c1",
+        "filename": "service/java/org/avium/server/loshalshim/health/ChargingControlController.java",
+        "patchSetId": 5
+      },
+      "lineNbr": 151,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:28Z",
+      "side": 1,
+      "message": "在校验前直接将 mCurrentProvider 覆写为 getProviderForMode(mode)，传入 MODE_NONE 或不支持模式会将其置为 null 且未恢复旧值，后续触发 NPE；且仅支持 IFastCharge 时 mLimit 等为 null 也会在 getProviderForMode() 抛出 NPE。建议先用局部变量校验并判断 isSupported()。",
+      "revId": "91b94da981138c8d0e97c5ca0b70154ef426bd02",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "718fe1b3_f56c93e3",
+        "filename": "service/java/org/avium/server/loshalshim/health/FastChargeController.java",
+        "patchSetId": 5
+      },
+      "lineNbr": 84,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:28Z",
+      "side": 1,
+      "message": "未检查 supportedFastChargeModes.length \u003d\u003d 0 即访问 length - 1，在 mFastCharge 为 null 或 HAL 异常返回空数组时会抛出 ArrayIndexOutOfBoundsException。",
+      "revId": "91b94da981138c8d0e97c5ca0b70154ef426bd02",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "22c210c8_d7e1ef27",
+        "filename": "service/java/org/avium/server/loshalshim/touch/TouchscreenGestureKeyHandler.java",
+        "patchSetId": 5
+      },
+      "lineNbr": 115,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:28Z",
+      "side": 1,
+      "message": "构造函数无条件启动 HandlerThread 且未保存引用，当 start() 检测到设备不支持黑屏手势提前返回时该线程在 system_server 中永久泄漏，建议延后至 start() 校验通过后再创建并启动。",
+      "revId": "91b94da981138c8d0e97c5ca0b70154ef426bd02",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "2a23de73_0929646a",
+        "filename": "ui/java/org/avium/loshalshim/settings/TouchGesturesActivity.java",
+        "patchSetId": 5
+      },
+      "lineNbr": 116,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:28Z",
+      "side": 1,
+      "message": "LineageHardwareManager.set() 在 AIDL 路径成功后返回入参 enable，关闭开关时返回 false 会被 SwitchPreferenceCompat 拒收导致开关卡在开启状态（第 127 行 los_key_swap 同样存在此问题）。",
+      "revId": "91b94da981138c8d0e97c5ca0b70154ef426bd02",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
