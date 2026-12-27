@@ -9,12 +9,13 @@ import android.content.Context;
 import android.os.Bundle;
 
 import androidx.fragment.app.Fragment;
-import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceScreen;
-import androidx.preference.SeekBarPreference;
-import androidx.preference.SwitchPreferenceCompat;
 
 import org.avium.loshalshim.powershare.PowerShareManager;
+import org.avium.loshalshim.settings.widget.ExpressivePreferenceFragment;
+import org.avium.loshalshim.settings.widget.ExpressiveSliderPreference;
+import org.avium.loshalshim.settings.widget.FooterPreference;
+import org.avium.loshalshim.settings.widget.MainSwitchPreference;
 
 public class PowerShareActivity extends BaseLosSettingsActivity {
     @Override
@@ -27,43 +28,61 @@ public class PowerShareActivity extends BaseLosSettingsActivity {
         return new PowerShareFragment();
     }
 
-    public static class PowerShareFragment extends PreferenceFragmentCompat {
+    public static class PowerShareFragment extends ExpressivePreferenceFragment {
+        private PowerShareManager mPowerShare;
+        private MainSwitchPreference mEnablePref;
+        private ExpressiveSliderPreference mMinBatteryPref;
+
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             final Context ctx = requireContext();
-            final PowerShareManager ps = PowerShareManager.getInstance(ctx);
+            mPowerShare = PowerShareManager.getInstance(ctx);
             PreferenceScreen screen = getPreferenceManager().createPreferenceScreen(ctx);
             setPreferenceScreen(screen);
 
-            SwitchPreferenceCompat enable = new SwitchPreferenceCompat(ctx);
-            enable.setPersistent(false);
-            enable.setKey("los_ps_enable");
-            enable.setTitle(R.string.los_powershare_enable_title);
-            enable.setChecked(ps.isEnabled());
-            enable.setOnPreferenceChangeListener((p, val) -> {
-                ps.setEnabled((Boolean) val);
+            mEnablePref = new MainSwitchPreference(ctx);
+            mEnablePref.setKey("los_ps_enable");
+            mEnablePref.setTitle(R.string.los_powershare_enable_title);
+            mEnablePref.setChecked(mPowerShare.isEnabled());
+            mEnablePref.setOnPreferenceChangeListener((p, val) -> {
+                boolean requested = (Boolean) val;
+                boolean actual = mPowerShare.setEnabled(requested);
+                if (actual != requested) {
+                    mEnablePref.setChecked(actual);
+                    return false;
+                }
                 return true;
             });
-            screen.addPreference(enable);
+            screen.addPreference(mEnablePref);
 
-            SeekBarPreference minBatt = new SeekBarPreference(ctx);
-            minBatt.setPersistent(false);
-            minBatt.setKey("los_ps_min_batt");
-            minBatt.setTitle(R.string.los_powershare_min_battery_title);
-            minBatt.setMin(10);
-            minBatt.setMax(90);
-            int cur = Math.max(10, Math.min(90, ps.getMinBattery()));
-            minBatt.setValue(cur);
-            minBatt.setShowSeekBarValue(false);
-            minBatt.setSummary(cur + "%");
-            minBatt.setUpdatesContinuously(true);
-            minBatt.setOnPreferenceChangeListener((p, val) -> {
-                int v = (Integer) val;
-                p.setSummary(v + "%");
-                ps.setMinBattery(v);
+            mMinBatteryPref = new ExpressiveSliderPreference(ctx);
+            mMinBatteryPref.setKey("los_ps_min_batt");
+            mMinBatteryPref.setTitle(R.string.los_powershare_min_battery_title);
+            mMinBatteryPref.setSummary(R.string.los_powershare_min_battery_summary);
+            mMinBatteryPref.setRange(5, 80, 1);
+            mMinBatteryPref.setValue(mPowerShare.getMinBattery());
+            mMinBatteryPref.setValueFormatter(v -> v + "%");
+            mMinBatteryPref.setOnPreferenceChangeListener((p, val) -> {
+                mPowerShare.setMinBattery((Integer) val);
                 return true;
             });
-            screen.addPreference(minBatt);
+            screen.addPreference(mMinBatteryPref);
+
+            FooterPreference footer = new FooterPreference(ctx, R.string.los_powershare_footer);
+            footer.setKey("los_ps_footer");
+            screen.addPreference(footer);
+        }
+
+        @Override
+        public void onResume() {
+            super.onResume();
+            if (mPowerShare == null) return;
+            if (mEnablePref != null) {
+                mEnablePref.setChecked(mPowerShare.isEnabled());
+            }
+            if (mMinBatteryPref != null) {
+                mMinBatteryPref.setValue(mPowerShare.getMinBattery());
+            }
         }
     }
 }

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The AviumUI Project
+  SPDX-License-Identifier: Apache-2.0
+-->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="@dimen/los_space_16"
+    android:paddingEnd="@dimen/los_space_16"
+    android:paddingTop="@dimen/los_space_8"
+    android:paddingBottom="@dimen/los_space_16">
+
+    <LinearLayout
+        android:id="@+id/main_switch_frame"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/los_space_72"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/los_space_24"
+        android:paddingEnd="@dimen/los_space_20"
+        android:paddingTop="@dimen/los_space_12"
+        android:paddingBottom="@dimen/los_space_12"
+        android:background="@drawable/los_main_switch_bar_bg">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="@dimen/los_space_12"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@android:id/title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textAlignment="viewStart"
+                android:textAppearance="@style/TextAppearance.LosSettings.MainSwitchTitle" />
+
+            <TextView
+                android:id="@android:id/summary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:maxLines="3"
+                android:textAlignment="viewStart"
+                android:textAppearance="@style/TextAppearance.LosSettings.MainSwitchSummary"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/main_switch_widget"
+            style="@style/Widget.LosSettings.MaterialSwitch"
+            android:layout_gravity="center_vertical" />
+    </LinearLayout>
+</FrameLayout>
