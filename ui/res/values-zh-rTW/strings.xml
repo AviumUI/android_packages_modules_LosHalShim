@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The AviumUI Project
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="los_app_label">硬體設定</string>
+    <string name="los_navigate_up">返回上一層</string>
+
+    <string name="los_livedisplay_title">LiveDisplay</string>
+    <string name="los_livedisplay_display_category">顯示</string>
+    <string name="los_livedisplay_enhancements_category">顯示增強</string>
+    <string name="los_livedisplay_mode_title">顯示模式</string>
+    <string name="los_livedisplay_mode_off">關閉</string>
+    <string name="los_livedisplay_mode_auto">自動</string>
+    <string name="los_livedisplay_mode_day">日間</string>
+    <string name="los_livedisplay_mode_night">夜間</string>
+    <string name="los_livedisplay_mode_outdoor">戶外</string>
+    <string name="los_livedisplay_day_temp_title">日間色溫</string>
+    <string name="los_livedisplay_night_temp_title">夜間色溫</string>
+    <string name="los_livedisplay_auto_outdoor_title">自動戶外模式</string>
+    <string name="los_livedisplay_auto_outdoor_summary">在強光環境下自動提升亮度與飽和度</string>
+    <string name="los_livedisplay_reading_mode_title">閱讀模式</string>
+    <string name="los_livedisplay_reading_mode_summary">開啟灰階顯示以適合長時間閱讀</string>
+    <string name="los_livedisplay_anti_flicker_title">防閃爍</string>
+    <string name="los_livedisplay_anti_flicker_summary">在低亮度環境下減少螢幕閃爍</string>
+    <string name="los_livedisplay_cabc_title">自動調整背光</string>
+    <string name="los_livedisplay_cabc_summary">依畫面內容動態調整背光以節省電量</string>
+    <string name="los_livedisplay_color_enhance_title">色彩增強</string>
+    <string name="los_livedisplay_color_enhance_summary">動態最佳化螢幕色彩表現</string>
+    <string name="los_livedisplay_auto_contrast_title">自動對比度</string>
+    <string name="los_livedisplay_auto_contrast_summary">自動最佳化畫面對比度</string>
+    <string name="los_livedisplay_color_profile_title">色彩設定檔</string>
+    <string name="los_livedisplay_color_calib_category">色彩校準</string>
+    <string name="los_livedisplay_color_red">紅色</string>
+    <string name="los_livedisplay_color_green">綠色</string>
+    <string name="los_livedisplay_color_blue">藍色</string>
+    <string name="los_livedisplay_picture_adj_category">畫面調整</string>
+    <string name="los_livedisplay_adj_hue">色調</string>
+    <string name="los_livedisplay_adj_saturation">飽和度</string>
+    <string name="los_livedisplay_adj_intensity">強度</string>
+    <string name="los_livedisplay_adj_contrast">對比度</string>
+    <string name="los_livedisplay_reset_title">重設為預設值</string>
+    <string name="los_livedisplay_reset_summary">還原預設色彩與畫面調整參數</string>
+    <string name="los_livedisplay_footer">LiveDisplay 會根據時間與環境光自動最佳化螢幕色溫與顯示效果，提升可讀性並減輕眼睛疲勞。</string>
+
+    <string name="los_touch_category">觸控增強</string>
+    <string name="los_touch_polling_title">高觸控採樣率</string>
+    <string name="los_touch_polling_summary">提高觸控螢幕採樣率以獲得更快反應</string>
+    <string name="los_touch_sensitivity_title">高觸控靈敏度</string>
+    <string name="los_touch_sensitivity_summary">戴手套時提高觸控靈敏度</string>
+    <string name="los_touch_hovering_title">觸控懸停</string>
+    <string name="los_touch_hovering_summary">允許使用觸控筆在螢幕上方懸停操作</string>
+    <string name="los_hw_keys_category">實體導覽鍵</string>
+    <string name="los_key_disabler_title">停用實體導覽鍵</string>
+    <string name="los_key_disabler_summary">停用電容式實體導覽按鍵</string>
+    <string name="los_key_swapper_title">互換實體導覽鍵</string>
+    <string name="los_key_swapper_summary">交換返回鍵與多工鍵位置</string>
+
+    <string name="los_touch_gestures_title">螢幕關閉手勢與按鍵</string>
+    <string name="los_touch_gestures_category">螢幕關閉手勢</string>
+    <string name="los_touch_gestures_haptic_title">觸覺回饋</string>
+    <string name="los_touch_gestures_haptic_summary">辨識到觸控手勢時震動提示</string>
+    <string name="los_touch_gesture_fallback">手勢 %1$d</string>
+    <string name="los_touch_gestures_footer">螢幕關閉時在螢幕上繪製手勢即可快速執行動作。啟用螢幕關閉手勢可能會略微增加待機耗電。</string>
+    <string name="los_gesture_action_none">無動作</string>
+    <string name="los_gesture_action_flashlight">切換手電筒</string>
+    <string name="los_gesture_action_camera">開啟相機</string>
+    <string name="los_gesture_action_browser">開啟瀏覽器</string>
+    <string name="los_gesture_action_dialer">開啟電話</string>
+    <string name="los_gesture_action_email">開啟電子郵件</string>
+    <string name="los_gesture_action_messages">開啟訊息</string>
+    <string name="los_gesture_action_play_pause">播放/暫停媒體</string>
+    <string name="los_gesture_action_prev_track">上一首</string>
+    <string name="los_gesture_action_next_track">下一首</string>
+    <string name="los_gesture_action_vol_down">調低音量</string>
+    <string name="los_gesture_action_vol_up">調高音量</string>
+    <string name="los_gesture_action_ambient">微光螢幕</string>
+    <string name="los_gesture_action_wake">喚醒裝置</string>
+
+    <string name="los_charging_control_title">充電控制與快充</string>
+    <string name="los_charging_control_enable_title">使用充電控制</string>
+    <string name="los_charging_control_category">充電排程與上限</string>
+    <string name="los_charging_control_mode_title">充電模式</string>
+    <string name="los_charging_control_mode_auto">自動</string>
+    <string name="los_charging_control_mode_custom">自訂時間表</string>
+    <string name="los_charging_control_mode_limit">限制充電上限</string>
+    <string name="los_charging_control_start_time_title">開始時間</string>
+    <string name="los_charging_control_target_time_title">目標充滿時間</string>
+    <string name="los_charging_control_limit_title">充電上限</string>
+    <string name="los_charging_control_limit_summary">電量達到設定上限時停止充電</string>
+    <string name="los_charging_control_reset_title">重設為預設值</string>
+    <string name="los_charging_control_reset_summary">還原預設充電控制排程與上限</string>
+    <string name="los_fast_charge_category">快速充電</string>
+    <string name="los_fast_charge_title">充電速度</string>
+    <string name="los_fast_charge_normal">一般</string>
+    <string name="los_fast_charge_fast">快速充電</string>
+    <string name="los_fast_charge_super_fast">超快速充電</string>
+    <string name="los_charging_control_footer">充電控制透過延緩充滿時間或限制最高充電電量，有助於減緩電池老化並延長電池壽命。</string>
+
+    <string name="los_powershare_title">無線電力分享</string>
+    <string name="los_powershare_enable_title">使用無線電力分享</string>
+    <string name="los_powershare_min_battery_title">最低電量門檻</string>
+    <string name="los_powershare_min_battery_summary">電量低於此門檻時自動關閉無線電力分享</string>
+    <string name="los_powershare_footer">將支援 Qi 標準的裝置放在手機背面即可無線分享電量。當本機電量低於設定的最低門檻時，無線電力分享將自動停止。</string>
+
+    <string name="los_accessories_title">硬體配件</string>
+    <string name="los_accessories_connected_category">已連線的配件</string>
+    <string name="los_accessories_empty">沒有已連線的配件</string>
+    <string name="los_accessories_empty_summary">連接支援的實體鍵盤或主動式觸控筆後，可在此檢視狀態並管理設定</string>
+    <string name="los_accessory_type_keyboard">鍵盤</string>
+    <string name="los_accessory_type_active_pen">主動式觸控筆</string>
+    <string name="los_accessory_status_disconnected">未連線</string>
+    <string name="los_accessory_status_disabled">已停用</string>
+    <string name="los_accessory_status_enabled">已連線</string>
+    <string name="los_accessory_battery_charging">%1$d%%（充電中）</string>
+    <string name="los_accessory_battery_level">%1$d%%</string>
+    <string name="los_accessory_firmware">韌體 %1$s</string>
+    <string name="los_accessory_link_ble">低功耗藍牙</string>
+    <string name="los_accessory_link_usb">USB</string>
+    <string name="los_accessory_pairing_in_progress">正在透過藍牙配對…</string>
+    <string name="los_accessory_pairing_failed_title">配對失敗</string>
+    <string name="los_accessory_pairing_failed_summary">輕觸重試藍牙配對</string>
+    <string name="los_accessory_pairing_bt_disabled">請開啟藍牙以完成自動配對</string>
+    <string name="los_accessories_footer">連接支援的硬體配件時，電量、韌體版本、資料連線與配對狀態將即時更新。</string>
+
+    <string name="qs_los_reading_mode_label">閱讀模式</string>
+    <string name="qs_los_anti_flicker_label">防閃爍</string>
+    <string name="qs_los_livedisplay_label">LiveDisplay</string>
+    <string name="qs_los_powershare_label">無線電力分享</string>
+    <string name="qs_los_touch_polling_label">高觸控採樣率</string>
+</resources>

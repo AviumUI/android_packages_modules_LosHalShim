@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The AviumUI Project
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Collapsing toolbar -->
+    <dimen name="los_toolbar_layout_height">179dp</dimen>
+    <dimen name="los_scrim_visible_height_trigger">137dp</dimen>
+    <dimen name="los_expanded_title_margin_start">24dp</dimen>
+    <dimen name="los_expanded_title_margin_end">24dp</dimen>
+    <dimen name="los_expanded_title_margin_bottom">32dp</dimen>
+
+    <!-- Expressive corner radii -->
+    <dimen name="los_card_outer_radius">20dp</dimen>
+    <dimen name="los_card_inner_radius">4dp</dimen>
+    <dimen name="los_main_switch_radius">42dp</dimen>
+
+    <!-- Expressive spacing -->
+    <dimen name="los_space_none">0dp</dimen>
+    <dimen name="los_space_2">2dp</dimen>
+    <dimen name="los_space_4">4dp</dimen>
+    <dimen name="los_space_6">6dp</dimen>
+    <dimen name="los_space_8">8dp</dimen>
+    <dimen name="los_space_12">12dp</dimen>
+    <dimen name="los_space_16">16dp</dimen>
+    <dimen name="los_space_20">20dp</dimen>
+    <dimen name="los_space_24">24dp</dimen>
+    <dimen name="los_space_32">32dp</dimen>
+    <dimen name="los_space_40">40dp</dimen>
+    <dimen name="los_space_48">48dp</dimen>
+    <dimen name="los_space_72">72dp</dimen>
+
+    <!-- Expressive slider dimensions -->
+    <dimen name="los_slider_track_height">16dp</dimen>
+    <dimen name="los_slider_track_inside_corner_size">2dp</dimen>
+    <dimen name="los_slider_track_stop_indicator_size">4dp</dimen>
+    <dimen name="los_slider_thumb_width">4dp</dimen>
+    <dimen name="los_slider_thumb_height">44dp</dimen>
+    <dimen name="los_slider_thumb_track_gap_size">6dp</dimen>
+</resources>

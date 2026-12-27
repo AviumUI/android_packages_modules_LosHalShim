@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The AviumUI Project
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <color name="los_primary">@android:color/system_primary_dark</color>
+    <color name="los_on_primary">@android:color/system_on_primary_dark</color>
+    <color name="los_primary_container">@android:color/system_primary_container_dark</color>
+    <color name="los_on_primary_container">@android:color/system_on_primary_container_dark</color>
+    <color name="los_secondary">@android:color/system_secondary_dark</color>
+    <color name="los_on_secondary">@android:color/system_on_secondary_dark</color>
+    <color name="los_secondary_container">@android:color/system_secondary_container_dark</color>
+    <color name="los_on_secondary_container">@android:color/system_on_secondary_container_dark</color>
+    <color name="los_outline">@android:color/system_outline_dark</color>
+    <color name="los_outline_variant">@android:color/system_outline_variant_dark</color>
+    <color name="los_surface">@android:color/system_surface_dark</color>
+    <color name="los_on_surface">@android:color/system_on_surface_dark</color>
+    <color name="los_surface_variant">@android:color/system_surface_variant_dark</color>
+    <color name="los_on_surface_variant">@android:color/system_on_surface_variant_dark</color>
+    <color name="los_surface_bright">@android:color/system_surface_bright_dark</color>
+    <color name="los_surface_dim">@android:color/system_surface_dim_dark</color>
+    <color name="los_surface_container">@android:color/system_surface_container_dark</color>
+    <color name="los_surface_container_low">@android:color/system_surface_container_low_dark</color>
+    <color name="los_surface_container_lowest">@android:color/system_surface_container_lowest_dark</color>
+    <color name="los_surface_container_high">@android:color/system_surface_container_high_dark</color>
+    <color name="los_surface_container_highest">@android:color/system_surface_container_highest_dark</color>
+</resources>

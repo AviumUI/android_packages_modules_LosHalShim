@@ -1,6 +1,211 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The AviumUI Project
+  SPDX-License-Identifier: Apache-2.0
+-->
 <resources>
-    <style name="Theme.LosHalShimSettings" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
+    <style name="Theme.LosHalShimSettings" parent="Theme.Material3Expressive.DynamicColors.DayNight.NoActionBar">
+        <item name="android:colorBackground">@color/los_surface_container</item>
+        <item name="android:windowBackground">@color/los_surface_container</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
         <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
+        <item name="android:windowLightNavigationBar">?attr/isLightTheme</item>
+
+        <item name="colorPrimary">@color/los_primary</item>
+        <item name="colorOnPrimary">@color/los_on_primary</item>
+        <item name="colorPrimaryContainer">@color/los_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/los_on_primary_container</item>
+        <item name="colorSecondary">@color/los_secondary</item>
+        <item name="colorOnSecondary">@color/los_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/los_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/los_on_secondary_container</item>
+        <item name="colorSurface">@color/los_surface</item>
+        <item name="colorOnSurface">@color/los_on_surface</item>
+        <item name="colorSurfaceVariant">@color/los_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/los_on_surface_variant</item>
+        <item name="colorSurfaceBright">@color/los_surface_bright</item>
+        <item name="colorSurfaceDim">@color/los_surface_dim</item>
+        <item name="colorSurfaceContainer">@color/los_surface_container</item>
+        <item name="colorSurfaceContainerLow">@color/los_surface_container_low</item>
+        <item name="colorSurfaceContainerLowest">@color/los_surface_container_lowest</item>
+        <item name="colorSurfaceContainerHigh">@color/los_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/los_surface_container_highest</item>
+        <item name="colorOutline">@color/los_outline</item>
+        <item name="colorOutlineVariant">@color/los_outline_variant</item>
+
+        <item name="android:textColorPrimary">@color/los_text_color_primary</item>
+        <item name="android:textColorSecondary">@color/los_text_color_secondary</item>
+        <item name="android:textAppearanceListItem">@style/TextAppearance.LosSettings.PreferenceTitle</item>
+        <item name="android:textAppearanceListItemSecondary">@style/TextAppearance.LosSettings.PreferenceSummary</item>
+
+        <item name="android:listPreferredItemPaddingStart">@dimen/los_space_16</item>
+        <item name="android:listPreferredItemPaddingLeft">@dimen/los_space_16</item>
+        <item name="android:listPreferredItemPaddingEnd">@dimen/los_space_16</item>
+        <item name="android:listPreferredItemPaddingRight">@dimen/los_space_16</item>
+        <item name="android:listPreferredItemHeightSmall">@dimen/los_space_72</item>
+        <item name="android:clipToPadding">false</item>
+        <item name="android:clipChildren">false</item>
+
+        <item name="preferenceTheme">@style/PreferenceTheme.LosSettings.Expressive</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.LosSettings.AlertDialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.LosSettings.AlertDialog</item>
+    </style>
+
+    <style name="ThemeOverlay.LosSettings.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/los_surface_container_high</item>
+        <item name="colorPrimary">@color/los_primary</item>
+        <item name="colorOnSurface">@color/los_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/los_on_surface_variant</item>
+    </style>
+
+    <!-- Expressive Preference Theme -->
+    <style name="PreferenceTheme.LosSettings.Expressive" parent="PreferenceThemeOverlay">
+        <item name="preferenceStyle">@style/LosPreference.Expressive</item>
+        <item name="preferenceScreenStyle">@style/LosPreference.Expressive</item>
+        <item name="dialogPreferenceStyle">@style/LosPreference.Dialog.Expressive</item>
+        <item name="preferenceCategoryStyle">@style/LosPreference.Category.Expressive</item>
+        <item name="switchPreferenceCompatStyle">@style/LosPreference.Switch.Expressive</item>
+    </style>
+
+    <style name="LosPreference.Expressive" parent="Preference.Material">
+        <item name="layout">@layout/los_expressive_preference</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="LosPreference.Dialog.Expressive" parent="Preference.DialogPreference.Material">
+        <item name="layout">@layout/los_expressive_preference</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="LosPreference.Category.Expressive" parent="Preference.Category.Material">
+        <item name="layout">@layout/los_expressive_preference_category</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="LosPreference.Switch.Expressive" parent="Preference.SwitchPreferenceCompat.Material">
+        <item name="layout">@layout/los_expressive_preference</item>
+        <item name="android:widgetLayout">@layout/los_expressive_preference_switch</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <!-- Expressive Typography (1:1 SettingsLib v36) -->
+    <style name="TextAppearance.LosSettings.CollapsingTitle.Expanded" parent="TextAppearance.Material3.DisplaySmall">
+        <item name="android:fontFamily">variable-display-small</item>
+        <item name="android:textSize">36sp</item>
+        <item name="android:lineHeight">44sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/los_on_surface</item>
+        <item name="android:hyphenationFrequency">normalFast</item>
+        <item name="android:lineBreakWordStyle">phrase</item>
+    </style>
+
+    <style name="TextAppearance.LosSettings.CollapsingTitle.Collapsed" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:fontFamily">variable-title-large</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:lineHeight">28sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/los_on_surface</item>
+    </style>
+
+    <style name="TextAppearance.LosSettings.PreferenceTitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:fontFamily">variable-title-medium</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:lineHeight">24sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/los_text_color_primary</item>
+        <item name="android:hyphenationFrequency">normalFast</item>
+        <item name="android:lineBreakWordStyle">phrase</item>
+    </style>
+
+    <style name="TextAppearance.LosSettings.PreferenceSummary" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:fontFamily">variable-body-medium</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineHeight">20sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/los_text_color_secondary</item>
+        <item name="android:hyphenationFrequency">normalFast</item>
+        <item name="android:lineBreakWordStyle">phrase</item>
+    </style>
+
+    <style name="TextAppearance.LosSettings.CategoryTitle" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:fontFamily">variable-title-small</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineHeight">20sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/los_primary</item>
+    </style>
+
+    <style name="TextAppearance.LosSettings.MainSwitchTitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:fontFamily">variable-title-medium</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:lineHeight">24sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/los_main_switch_text_color</item>
+    </style>
+
+    <style name="TextAppearance.LosSettings.MainSwitchSummary" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:fontFamily">variable-label-medium</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:lineHeight">16sp</item>
+        <item name="android:textColor">@color/los_main_switch_text_color</item>
+    </style>
+
+    <style name="TextAppearance.LosSettings.SliderValue" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:fontFamily">variable-label-large</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineHeight">20sp</item>
+        <item name="android:textColor">@color/los_primary</item>
+    </style>
+
+    <!-- Expressive CollapsingToolbarLayout -->
+    <style name="Widget.LosSettings.CollapsingToolbar" parent="Widget.Material3.CollapsingToolbar">
+        <item name="expandedTitleTextAppearance">@style/TextAppearance.LosSettings.CollapsingTitle.Expanded</item>
+        <item name="collapsedTitleTextAppearance">@style/TextAppearance.LosSettings.CollapsingTitle.Collapsed</item>
+        <item name="expandedTitleMarginStart">@dimen/los_expanded_title_margin_start</item>
+        <item name="expandedTitleMarginEnd">@dimen/los_expanded_title_margin_end</item>
+        <item name="expandedTitleMarginBottom">@dimen/los_expanded_title_margin_bottom</item>
+        <item name="maxLines">3</item>
+        <item name="scrimVisibleHeightTrigger">@dimen/los_scrim_visible_height_trigger</item>
+        <item name="contentScrim">@color/los_surface_container</item>
+        <item name="statusBarScrim">@null</item>
+        <item name="scrimAnimationDuration">50</item>
+        <item name="collapsedTitleTextColor">@color/los_on_surface</item>
+        <item name="expandedTitleTextColor">@color/los_on_surface</item>
+        <item name="titleCollapseMode">fade</item>
+        <item name="extraMultilineHeightEnabled">true</item>
+    </style>
+
+    <!-- Expressive Switch -->
+    <style name="Widget.LosSettings.MaterialSwitch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minWidth">@dimen/los_space_48</item>
+        <item name="android:clickable">false</item>
+        <item name="android:focusable">false</item>
+        <item name="thumbIcon">@drawable/los_switch_thumb_icon</item>
+        <item name="thumbIconTint">@color/los_switch_thumb_icon_color</item>
+        <item name="thumbTint">@color/los_switch_thumb_color</item>
+        <item name="trackTint">@color/los_switch_track_color</item>
+        <item name="trackDecorationTint">@color/los_switch_track_outline_color</item>
+    </style>
+
+    <!-- Expressive Slider -->
+    <style name="Widget.LosSettings.Slider" parent="Widget.Material3.Slider">
+        <item name="trackHeight">@dimen/los_slider_track_height</item>
+        <item name="trackInsideCornerSize">@dimen/los_slider_track_inside_corner_size</item>
+        <item name="trackStopIndicatorSize">@dimen/los_slider_track_stop_indicator_size</item>
+        <item name="thumbWidth">@dimen/los_slider_thumb_width</item>
+        <item name="thumbHeight">@dimen/los_slider_thumb_height</item>
+        <item name="thumbElevation">0dp</item>
+        <item name="thumbStrokeWidth">0dp</item>
+        <item name="thumbTrackGapSize">@dimen/los_slider_thumb_track_gap_size</item>
+        <item name="trackColorActive">@color/los_slider_track_active</item>
+        <item name="trackColorInactive">@color/los_slider_track_inactive</item>
+        <item name="thumbColor">@color/los_slider_thumb</item>
+        <item name="tickColorActive">@color/los_slider_track_inactive</item>
+        <item name="tickColorInactive">@color/los_slider_track_active</item>
+        <item name="haloColor">@color/los_slider_halo</item>
     </style>
 </resources>
