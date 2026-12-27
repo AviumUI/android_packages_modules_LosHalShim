@@ -11,9 +11,10 @@ import android.os.RemoteException;
 
 import androidx.fragment.app.Fragment;
 import androidx.preference.Preference;
-import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceScreen;
 import androidx.preference.SwitchPreferenceCompat;
+
+import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 
 import org.avium.loshalshim.accessories.AccessoriesInterface;
 import org.avium.loshalshim.accessories.AccessoryInfo;
@@ -32,7 +33,7 @@ public class AccessoriesActivity extends BaseLosSettingsActivity {
         return new AccessoriesFragment();
     }
 
-    public static class AccessoriesFragment extends PreferenceFragmentCompat {
+    public static class AccessoriesFragment extends SettingsBasePreferenceFragment {
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             final Context ctx = requireContext();

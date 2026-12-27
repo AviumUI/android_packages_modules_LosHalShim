@@ -13,7 +13,8 @@
         android:allowBackup="false"
         android:label="@string/los_app_label"
         android:supportsRtl="true"
-        android:theme="@style/Theme.LosHalShimSettings">
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@style/Theme.SubSettingsBase.Expressive">
 
         <activity
             android:name=".LiveDisplayActivity"

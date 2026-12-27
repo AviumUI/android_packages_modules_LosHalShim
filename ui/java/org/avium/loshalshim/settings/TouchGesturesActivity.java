@@ -11,9 +11,10 @@ import android.os.Bundle;
 import androidx.fragment.app.Fragment;
 import androidx.preference.ListPreference;
 import androidx.preference.PreferenceCategory;
-import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceScreen;
 import androidx.preference.SwitchPreferenceCompat;
+
+import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 
 import org.avium.loshalshim.hardware.LineageHardwareManager;
 import org.avium.loshalshim.hardware.TouchscreenGesture;
@@ -30,7 +31,7 @@ public class TouchGesturesActivity extends BaseLosSettingsActivity {
         return new TouchGesturesFragment();
     }
 
-    public static class TouchGesturesFragment extends PreferenceFragmentCompat {
+    public static class TouchGesturesFragment extends SettingsBasePreferenceFragment {
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             final Context ctx = requireContext();

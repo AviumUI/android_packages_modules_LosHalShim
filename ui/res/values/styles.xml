@@ -1,6 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The AviumUI Project
+  SPDX-License-Identifier: Apache-2.0
+-->
 <resources>
-    <style name="Theme.LosHalShimSettings" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
-        <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
+    <style name="ThemeOverlay.LosHalShim.MaterialTimePicker"
+        parent="Theme.Material3Expressive.DayNight.Dialog">
+        <item name="colorPrimary">@color/settingslib_materialColorPrimary</item>
+        <item name="colorOnPrimary">@color/settingslib_materialColorOnPrimary</item>
+        <item name="colorPrimaryContainer">@color/settingslib_materialColorPrimaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/settingslib_materialColorOnPrimaryContainer</item>
+        <item name="colorSecondary">@color/settingslib_materialColorSecondary</item>
+        <item name="colorOnSecondary">@color/settingslib_materialColorOnSecondary</item>
+        <item name="colorSecondaryContainer">@color/settingslib_materialColorSecondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/settingslib_materialColorOnSecondaryContainer</item>
+        <item name="colorTertiary">@color/settingslib_materialColorTertiary</item>
+        <item name="colorOnTertiary">@color/settingslib_materialColorOnTertiary</item>
+        <item name="colorTertiaryContainer">@color/settingslib_materialColorTertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/settingslib_materialColorOnTertiaryContainer</item>
+        <item name="colorSurface">@color/settingslib_materialColorSurface</item>
+        <item name="colorOnSurface">@color/settingslib_materialColorOnSurface</item>
+        <item name="colorSurfaceVariant">@color/settingslib_materialColorSurfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/settingslib_materialColorOnSurfaceVariant</item>
+        <item name="colorSurfaceContainer">@color/settingslib_materialColorSurfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/settingslib_materialColorSurfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/settingslib_materialColorSurfaceContainerHighest</item>
+        <item name="colorOutline">@color/settingslib_materialColorOutline</item>
+        <item name="colorOutlineVariant">@color/settingslib_materialColorOutlineVariant</item>
+        <item name="android:windowElevation">@dimen/m3_timepicker_window_elevation</item>
+        <item name="chipStyle">@style/Widget.Material3.MaterialTimePicker.Display</item>
+        <item name="textInputStyle">@style/Widget.Material3.MaterialTimePicker.Display.TextInputLayout</item>
+        <item name="materialDisplayDividerStyle">@style/Widget.Material3.MaterialTimePicker.Display.Divider</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.Material3.MaterialTimePicker.Button</item>
+        <item name="materialClockStyle">@style/Widget.Material3.MaterialTimePicker.Clock</item>
+        <item name="materialTimePickerStyle">@style/Widget.Material3.MaterialTimePicker</item>
+        <item name="imageButtonStyle">@style/Widget.Material3.MaterialTimePicker.ImageButton</item>
+        <item name="materialTimePickerTitleStyle">@style/TextAppearance.Material3.MaterialTimePicker.Title</item>
     </style>
 </resources>

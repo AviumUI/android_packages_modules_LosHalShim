@@ -5,7 +5,6 @@
 
 package org.avium.loshalshim.settings;
 
-import android.app.TimePickerDialog;
 import android.content.Context;
 import android.os.Bundle;
 import android.text.format.DateFormat;
@@ -13,10 +12,13 @@ import android.text.format.DateFormat;
 import androidx.fragment.app.Fragment;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
-import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceScreen;
-import androidx.preference.SeekBarPreference;
-import androidx.preference.SwitchPreferenceCompat;
+
+import com.android.settingslib.widget.MainSwitchPreference;
+import com.android.settingslib.widget.SettingsBasePreferenceFragment;
+import com.android.settingslib.widget.SliderPreference;
+import com.google.android.material.timepicker.MaterialTimePicker;
+import com.google.android.material.timepicker.TimeFormat;
 
 import org.avium.loshalshim.health.HealthInterface;
 
@@ -35,12 +37,12 @@ public class ChargingControlActivity extends BaseLosSettingsActivity {
         return new ChargingControlFragment();
     }
 
-    public static class ChargingControlFragment extends PreferenceFragmentCompat {
+    public static class ChargingControlFragment extends SettingsBasePreferenceFragment {
         private HealthInterface mHealth;
         private ListPreference mModePref;
         private Preference mStartTimePref;
         private Preference mTargetTimePref;
-        private SeekBarPreference mLimitPref;
+        private SliderPreference mLimitPref;
 
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -50,7 +52,7 @@ public class ChargingControlActivity extends BaseLosSettingsActivity {
             setPreferenceScreen(screen);
 
             if (mHealth.isChargingControlSupported()) {
-                SwitchPreferenceCompat enable = new SwitchPreferenceCompat(ctx);
+                MainSwitchPreference enable = new MainSwitchPreference(ctx);
                 enable.setPersistent(false);
                 enable.setKey("los_cc_enable");
                 enable.setTitle(R.string.los_charging_control_enable_title);
@@ -93,12 +95,11 @@ public class ChargingControlActivity extends BaseLosSettingsActivity {
                 mStartTimePref.setTitle(R.string.los_charging_control_start_time_title);
                 mStartTimePref.setSummary(formatSecondsOfDay(mHealth.getStartTime()));
                 mStartTimePref.setOnPreferenceClickListener(p -> {
-                    int sec = mHealth.getStartTime();
-                    new TimePickerDialog(ctx, (view, h, m) -> {
-                        int s = (h * 3600) + (m * 60);
-                        mHealth.setStartTime(s);
-                        p.setSummary(formatSecondsOfDay(s));
-                    }, sec / 3600, (sec % 3600) / 60, DateFormat.is24HourFormat(ctx)).show();
+                    showTimePicker(ctx, R.string.los_charging_control_start_time_title,
+                            "los_cc_start_picker", mHealth.getStartTime(), s -> {
+                                mHealth.setStartTime(s);
+                                p.setSummary(formatSecondsOfDay(s));
+                            });
                     return true;
                 });
                 screen.addPreference(mStartTimePref);
@@ -109,26 +110,27 @@ public class ChargingControlActivity extends BaseLosSettingsActivity {
                 mTargetTimePref.setTitle(R.string.los_charging_control_target_time_title);
                 mTargetTimePref.setSummary(formatSecondsOfDay(mHealth.getTargetTime()));
                 mTargetTimePref.setOnPreferenceClickListener(p -> {
-                    int sec = mHealth.getTargetTime();
-                    new TimePickerDialog(ctx, (view, h, m) -> {
-                        int s = (h * 3600) + (m * 60);
-                        mHealth.setTargetTime(s);
-                        p.setSummary(formatSecondsOfDay(s));
-                    }, sec / 3600, (sec % 3600) / 60, DateFormat.is24HourFormat(ctx)).show();
+                    showTimePicker(ctx, R.string.los_charging_control_target_time_title,
+                            "los_cc_target_picker", mHealth.getTargetTime(), s -> {
+                                mHealth.setTargetTime(s);
+                                p.setSummary(formatSecondsOfDay(s));
+                            });
                     return true;
                 });
                 screen.addPreference(mTargetTimePref);
 
-                mLimitPref = new SeekBarPreference(ctx);
+                mLimitPref = new SliderPreference(ctx);
                 mLimitPref.setPersistent(false);
                 mLimitPref.setKey("los_cc_limit");
                 mLimitPref.setTitle(R.string.los_charging_control_limit_title);
-                mLimitPref.setMin(70);
                 mLimitPref.setMax(100);
+                mLimitPref.setMin(70);
+                mLimitPref.setSliderIncrement(1);
                 int limit = Math.max(70, Math.min(100, mHealth.getLimit()));
                 mLimitPref.setValue(limit);
-                mLimitPref.setShowSeekBarValue(false);
+                mLimitPref.setShowSliderValue(false);
                 mLimitPref.setSummary(limit + "%");
+                mLimitPref.setHapticFeedbackMode(SliderPreference.HAPTIC_FEEDBACK_MODE_ON_ENDS);
                 mLimitPref.setUpdatesContinuously(true);
                 mLimitPref.setOnPreferenceChangeListener((p, val) -> {
                     int v = (Integer) val;
@@ -165,6 +167,24 @@ public class ChargingControlActivity extends BaseLosSettingsActivity {
                     screen.addPreference(fcPref);
                 }
             }
+        }
+
+        private void showTimePicker(Context ctx, int titleRes, String tag,
+                int currentSeconds, java.util.function.IntConsumer onSelected) {
+            int timeFormat = DateFormat.is24HourFormat(ctx)
+                    ? TimeFormat.CLOCK_24H : TimeFormat.CLOCK_12H;
+            MaterialTimePicker picker = new MaterialTimePicker.Builder()
+                    .setTheme(R.style.ThemeOverlay_LosHalShim_MaterialTimePicker)
+                    .setTimeFormat(timeFormat)
+                    .setHour((currentSeconds / 3600) % 24)
+                    .setMinute((currentSeconds % 3600) / 60)
+                    .setTitleText(titleRes)
+                    .build();
+            picker.addOnPositiveButtonClickListener(v -> {
+                int seconds = (picker.getHour() * 3600) + (picker.getMinute() * 60);
+                onSelected.accept(seconds);
+            });
+            picker.show(getParentFragmentManager(), tag);
         }
 
         private void updateVisibility(boolean enabled, int mode) {

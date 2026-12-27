@@ -109,13 +109,14 @@ java_library {
     sdk_version: "core_platform",
     system_ext_specific: true,
     apex_available: [
+        "//apex_available:platform",
         "com.avium.loshalshim",
     ],
     visibility: ["//visibility:private"],
 }
 
 // ===========================================================================
-// Private Static Client SDK Library (linked strictly inside com.avium.loshalshim)
+// Private Static Client SDK Library (linked strictly inside LosHalShim)
 // ===========================================================================
 
 java_library {
@@ -137,6 +138,7 @@ java_library {
     sdk_version: "core_platform",
     system_ext_specific: true,
     apex_available: [
+        "//apex_available:platform",
         "com.avium.loshalshim",
     ],
     visibility: ["//visibility:private"],
@@ -200,12 +202,15 @@ android_app {
         "androidx.preference_preference",
         "androidx.appcompat_appcompat",
         "com.google.android.material_material",
+        "SettingsLibSettingsTheme",
+        "SettingsLibCollapsingToolbarBaseActivity",
+        "SettingsLibMainSwitchPreference",
+        "SettingsLibSliderPreference",
+        "SettingsLibFooterPreference",
     ],
     platform_apis: true,
     system_ext_specific: true,
     certificate: "platform",
-    apex_available: ["com.avium.loshalshim"],
-    visibility: ["//visibility:private"],
 }
 
 apex {
@@ -222,10 +227,8 @@ apex {
     systemserverclasspath_fragments: [
         "com.avium.loshalshim-systemserverclasspath-fragment",
     ],
-    apps: [
-        "LosHalShimSettings",
-    ],
     required: [
+        "LosHalShimSettings",
         "framework_compatibility_matrix.loshalshim.xml",
     ],
 }

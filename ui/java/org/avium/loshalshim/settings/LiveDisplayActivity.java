@@ -13,10 +13,11 @@ import androidx.fragment.app.Fragment;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
-import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceScreen;
-import androidx.preference.SeekBarPreference;
 import androidx.preference.SwitchPreferenceCompat;
+
+import com.android.settingslib.widget.SettingsBasePreferenceFragment;
+import com.android.settingslib.widget.SliderPreference;
 
 import org.avium.loshalshim.hardware.DisplayMode;
 import org.avium.loshalshim.hardware.HSIC;
@@ -38,7 +39,7 @@ public class LiveDisplayActivity extends BaseLosSettingsActivity {
         return new LiveDisplayFragment();
     }
 
-    public static class LiveDisplayFragment extends PreferenceFragmentCompat {
+    public static class LiveDisplayFragment extends SettingsBasePreferenceFragment {
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             final Context ctx = requireContext();
@@ -183,20 +184,26 @@ public class LiveDisplayActivity extends BaseLosSettingsActivity {
                 float[] adj = ld.getColorAdjustment();
                 final float[] rgb = (adj != null && adj.length == 3) ? adj : new float[]{1f, 1f, 1f};
                 int[] titles = {R.string.los_livedisplay_color_red, R.string.los_livedisplay_color_green, R.string.los_livedisplay_color_blue};
-                final SeekBarPreference[] bars = new SeekBarPreference[3];
+                final SliderPreference[] bars = new SliderPreference[3];
                 for (int i = 0; i < 3; i++) {
                     final int ch = i;
-                    SeekBarPreference sb = new SeekBarPreference(ctx);
+                    SliderPreference sb = new SliderPreference(ctx);
                     sb.setPersistent(false);
                     sb.setKey("los_ld_rgb_" + i);
                     sb.setTitle(titles[i]);
-                    sb.setMin(10);
                     sb.setMax(100);
-                    sb.setValue(Math.max(10, Math.min(100, Math.round(rgb[i] * 100f))));
-                    sb.setShowSeekBarValue(true);
+                    sb.setMin(10);
+                    sb.setSliderIncrement(1);
+                    int curVal = Math.max(10, Math.min(100, Math.round(rgb[i] * 100f)));
+                    sb.setValue(curVal);
+                    sb.setShowSliderValue(false);
+                    sb.setSummary(curVal + "%");
+                    sb.setHapticFeedbackMode(SliderPreference.HAPTIC_FEEDBACK_MODE_ON_ENDS);
                     sb.setUpdatesContinuously(true);
                     sb.setOnPreferenceChangeListener((p, val) -> {
-                        rgb[ch] = ((Integer) val) / 100f;
+                        int v = (Integer) val;
+                        rgb[ch] = v / 100f;
+                        p.setSummary(v + "%");
                         ld.setColorAdjustment(rgb);
                         return true;
                     });
@@ -208,7 +215,10 @@ public class LiveDisplayActivity extends BaseLosSettingsActivity {
                 resetRgb.setOnPreferenceClickListener(p -> {
                     rgb[0] = rgb[1] = rgb[2] = 1f;
                     ld.setColorAdjustment(rgb);
-                    for (SeekBarPreference b : bars) b.setValue(100);
+                    for (SliderPreference b : bars) {
+                        b.setValue(100);
+                        b.setSummary("100%");
+                    }
                     return true;
                 });
                 rgbCat.addPreference(resetRgb);
@@ -225,24 +235,30 @@ public class LiveDisplayActivity extends BaseLosSettingsActivity {
                 final List<Range<Float>> ranges = config.getPictureAdjustmentRanges();
                 int[] labels = {R.string.los_livedisplay_adj_hue, R.string.los_livedisplay_adj_saturation,
                         R.string.los_livedisplay_adj_intensity, R.string.los_livedisplay_adj_contrast};
-                final SeekBarPreference[] paBars = new SeekBarPreference[4];
+                final SliderPreference[] paBars = new SliderPreference[4];
                 for (int i = 0; i < 4; i++) {
                     final int idx = i;
                     Range<Float> r = (ranges != null && ranges.size() > i) ? ranges.get(i) : null;
                     final float lo = r != null ? r.getLower() : -180f;
                     final float hi = r != null ? r.getUpper() : 180f;
-                    SeekBarPreference sb = new SeekBarPreference(ctx);
+                    SliderPreference sb = new SliderPreference(ctx);
                     sb.setPersistent(false);
                     sb.setKey("los_ld_pa_" + i);
                     sb.setTitle(labels[i]);
-                    sb.setMin(0);
                     sb.setMax(100);
+                    sb.setMin(0);
+                    sb.setSliderIncrement(1);
                     int pct = hi > lo ? Math.round(((vals[i] - lo) / (hi - lo)) * 100f) : 50;
-                    sb.setValue(Math.max(0, Math.min(100, pct)));
-                    sb.setShowSeekBarValue(true);
+                    int clampedPct = Math.max(0, Math.min(100, pct));
+                    sb.setValue(clampedPct);
+                    sb.setShowSliderValue(false);
+                    sb.setSummary(clampedPct + "%");
+                    sb.setHapticFeedbackMode(SliderPreference.HAPTIC_FEEDBACK_MODE_ON_ENDS);
                     sb.setUpdatesContinuously(true);
                     sb.setOnPreferenceChangeListener((p, v) -> {
-                        vals[idx] = lo + (((Integer) v) / 100f) * (hi - lo);
+                        int iv = (Integer) v;
+                        vals[idx] = lo + (iv / 100f) * (hi - lo);
+                        p.setSummary(iv + "%");
                         ld.setPictureAdjustment(new HSIC(vals[0], vals[1], vals[2], vals[3], vals[4]));
                         return true;
                     });
@@ -261,7 +277,9 @@ public class LiveDisplayActivity extends BaseLosSettingsActivity {
                             float lo = r != null ? r.getLower() : -180f;
                             float hi = r != null ? r.getUpper() : 180f;
                             int pct = hi > lo ? Math.round(((vals[i] - lo) / (hi - lo)) * 100f) : 50;
-                            paBars[i].setValue(Math.max(0, Math.min(100, pct)));
+                            int clampedPct = Math.max(0, Math.min(100, pct));
+                            paBars[i].setValue(clampedPct);
+                            paBars[i].setSummary(clampedPct + "%");
                         }
                     }
                     return true;
@@ -300,20 +318,22 @@ public class LiveDisplayActivity extends BaseLosSettingsActivity {
             }
         }
 
-        private SeekBarPreference createTempBar(Context ctx, String key, int titleRes,
+        private SliderPreference createTempBar(Context ctx, String key, int titleRes,
                 int minK, int maxK, int curK, java.util.function.IntConsumer setter) {
-            SeekBarPreference sb = new SeekBarPreference(ctx);
+            SliderPreference sb = new SliderPreference(ctx);
             sb.setPersistent(false);
             sb.setKey(key);
             sb.setTitle(titleRes);
             int minS = Math.max(10, minK / 100);
             int maxS = Math.max(minS + 1, maxK / 100);
             int curS = Math.max(minS, Math.min(maxS, curK / 100));
-            sb.setMin(minS);
             sb.setMax(maxS);
+            sb.setMin(minS);
+            sb.setSliderIncrement(1);
             sb.setValue(curS);
-            sb.setShowSeekBarValue(false);
+            sb.setShowSliderValue(false);
             sb.setSummary((curS * 100) + "K");
+            sb.setHapticFeedbackMode(SliderPreference.HAPTIC_FEEDBACK_MODE_ON_ENDS);
             sb.setUpdatesContinuously(true);
             sb.setOnPreferenceChangeListener((p, val) -> {
                 int k = ((Integer) val) * 100;

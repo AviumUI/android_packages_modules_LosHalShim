@@ -6,6 +6,7 @@
 
 PRODUCT_PACKAGES += \
     com.avium.loshalshim \
+    LosHalShimSettings \
     framework_compatibility_matrix.loshalshim.xml
 
 PRODUCT_APEX_SYSTEM_SERVER_JARS += \

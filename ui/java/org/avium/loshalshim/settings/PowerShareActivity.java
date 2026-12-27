@@ -9,10 +9,11 @@ import android.content.Context;
 import android.os.Bundle;
 
 import androidx.fragment.app.Fragment;
-import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceScreen;
-import androidx.preference.SeekBarPreference;
-import androidx.preference.SwitchPreferenceCompat;
+
+import com.android.settingslib.widget.MainSwitchPreference;
+import com.android.settingslib.widget.SettingsBasePreferenceFragment;
+import com.android.settingslib.widget.SliderPreference;
 
 import org.avium.loshalshim.powershare.PowerShareManager;
 
@@ -27,7 +28,7 @@ public class PowerShareActivity extends BaseLosSettingsActivity {
         return new PowerShareFragment();
     }
 
-    public static class PowerShareFragment extends PreferenceFragmentCompat {
+    public static class PowerShareFragment extends SettingsBasePreferenceFragment {
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             final Context ctx = requireContext();
@@ -35,7 +36,7 @@ public class PowerShareActivity extends BaseLosSettingsActivity {
             PreferenceScreen screen = getPreferenceManager().createPreferenceScreen(ctx);
             setPreferenceScreen(screen);
 
-            SwitchPreferenceCompat enable = new SwitchPreferenceCompat(ctx);
+            MainSwitchPreference enable = new MainSwitchPreference(ctx);
             enable.setPersistent(false);
             enable.setKey("los_ps_enable");
             enable.setTitle(R.string.los_powershare_enable_title);
@@ -46,16 +47,18 @@ public class PowerShareActivity extends BaseLosSettingsActivity {
             });
             screen.addPreference(enable);
 
-            SeekBarPreference minBatt = new SeekBarPreference(ctx);
+            SliderPreference minBatt = new SliderPreference(ctx);
             minBatt.setPersistent(false);
             minBatt.setKey("los_ps_min_batt");
             minBatt.setTitle(R.string.los_powershare_min_battery_title);
-            minBatt.setMin(10);
             minBatt.setMax(90);
+            minBatt.setMin(10);
+            minBatt.setSliderIncrement(1);
             int cur = Math.max(10, Math.min(90, ps.getMinBattery()));
             minBatt.setValue(cur);
-            minBatt.setShowSeekBarValue(false);
+            minBatt.setShowSliderValue(false);
             minBatt.setSummary(cur + "%");
+            minBatt.setHapticFeedbackMode(SliderPreference.HAPTIC_FEEDBACK_MODE_ON_ENDS);
             minBatt.setUpdatesContinuously(true);
             minBatt.setOnPreferenceChangeListener((p, val) -> {
                 int v = (Integer) val;
