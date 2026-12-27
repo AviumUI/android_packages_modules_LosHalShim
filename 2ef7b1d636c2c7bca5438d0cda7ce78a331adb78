@@ -1,0 +1,55 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "df769170_17eed184",
+        "filename": "ui/java/org/avium/loshalshim/settings/AccessoriesActivity.java",
+        "patchSetId": 1
+      },
+      "lineNbr": 122,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-27T10:31:01Z",
+      "side": 1,
+      "message": "onStop() 释放 mEntries 并注销 mAccessoriesCallback 时未调用 `mMainHandler.removeCallbacksAndMessages(null)`，且 onAccessoryAdded() 内的异步 Runnable 仅判断 `if (!isAdded()) return;`（Fragment 处于 stopped 状态时 isAdded() 仍为 true）。若 onStop() 前已有挂起的 onAccessoryAdded 任务，执行后会向 mEntries 重新添加条目并重新注册 IAccessoryCallback / IAccessoryPairingCallback 导致回调泄漏。建议在 onStop() 清理 mMainHandler 队列并在回调中同时校验 mCallbackRegistered。",
+      "revId": "2ef7b1d636c2c7bca5438d0cda7ce78a331adb78",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "84254db6_57f1f2df",
+        "filename": "ui/java/org/avium/loshalshim/settings/widget/ExpressivePreferenceAdapter.java",
+        "patchSetId": 1
+      },
+      "lineNbr": 87,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-27T10:31:01Z",
+      "side": 1,
+      "message": "此处 `oldState !\u003d null \u0026\u0026 !oldState.equals(newState)` 会跳过所有动态新增或首次变为可见的 Preference（此时 oldState 为 null，如 AccessoriesActivity.rebuildScreen() 之后或 ChargingControlActivity 切换模式展开时间/上限项时）。由于 PreferenceGroupAdapter 先于 mSyncRunnable 绑定了这些新项（当时 mItemPositionStates 尚未更新），跳过 notifyItemChanged(i) 会导致新项停留在无分组圆角状态。请改为 `!Objects.equals(oldState, newState)`。",
+      "revId": "2ef7b1d636c2c7bca5438d0cda7ce78a331adb78",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "ab5b0648_b4b54d4f",
+        "filename": "ui/java/org/avium/loshalshim/settings/widget/ExpressiveSliderPreference.java",
+        "patchSetId": 1
+      },
+      "lineNbr": 93,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-27T10:31:01Z",
+      "side": 1,
+      "message": "[Critical Crash] 禁止在 Preference 实例中跨 ViewHolder 复用缓存 mSliderView / mValueLabelView 并在 setValue()/setValueFormatter() 中直接调用 updateBoundViews()。在 LiveDisplayActivity 中最多有 9 个共享同一种 layout（los_preference_slider）但量程/步长不同的 ExpressiveSliderPreference（色温 1000..10000 step 100、RGB 10..100 step 1、HSIC 0..100 step 1）。一旦 RecyclerView 复用 ViewHolder 后调用 setValue()（例如点击重置、切换色彩模式触发 refreshPictureAdjustment() 或 onResume() 触发 refreshLiveState()），mSliderView.setValue(target) 会将越界/非步长值写入已被另一 Preference 绑定的 Slider，在下一次 measure/draw 时触发 BaseSlider.validateValues() 抛出致命 IllegalStateException 崩溃（同量程滑块也会错改其他可见行的显示值）。建议移除 mSliderView/mValueLabelView 缓存字段（拖动时使用 onBindViewHolder 中的局部变量更新文本），在 setValue()/setValueFormatter() 中改用 notifyChanged()。",
+      "revId": "2ef7b1d636c2c7bca5438d0cda7ce78a331adb78",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
