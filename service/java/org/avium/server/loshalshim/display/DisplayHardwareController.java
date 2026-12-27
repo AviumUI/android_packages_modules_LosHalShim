@@ -184,6 +184,9 @@ public class DisplayHardwareController extends LiveDisplayFeature {
         if (uri == null || uri.equals(DISPLAY_ANTI_FLICKER)) {
             updateAntiFlicker();
         }
+        if (uri == null || uri.equals(DISPLAY_READING_MODE)) {
+            updateReadingMode();
+        }
     }
 
     private synchronized void updateHardware() {
@@ -294,13 +297,32 @@ public class DisplayHardwareController extends LiveDisplayFeature {
         mHardware.set(LineageHardwareManager.FEATURE_ANTI_FLICKER, isAntiFlickerEnabled());
     }
 
+    private void updateReadingMode() {
+        if (!mUseReaderMode) {
+            return;
+        }
+        String saved = getString(LineageSettings.System.DISPLAY_READING_MODE);
+        if (saved != null) {
+            boolean enabled = "1".equals(saved);
+            if (mHardware.get(LineageHardwareManager.FEATURE_READING_ENHANCEMENT) != enabled) {
+                mHardware.set(LineageHardwareManager.FEATURE_READING_ENHANCEMENT, enabled);
+            }
+        }
+    }
+
     /**
      * Smoothly animate the current display colors to the new value.
      */
     private synchronized void animateDisplayColor(float[] targetColors) {
 
         // always start with the current values in the hardware
+        if (mMaxColor <= 0) {
+            return;
+        }
         int[] currentInts = mHardware.getDisplayColorCalibration();
+        if (currentInts == null || currentInts.length < 3) {
+            return;
+        }
         float[] currentColors = new float[] {
                 (float)currentInts[0] / (float)mMaxColor,
                 (float)currentInts[1] / (float)mMaxColor,
@@ -361,7 +383,7 @@ public class DisplayHardwareController extends LiveDisplayFeature {
                 flinger.transact(1004, data, null, 0);
                 data.recycle();
             }
-        } catch (RemoteException ex) {
+        } catch (RemoteException | RuntimeException ex) {
             Slog.e(TAG, "Failed to refresh screen", ex);
         }
     }

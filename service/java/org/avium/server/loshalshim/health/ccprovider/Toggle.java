@@ -26,7 +26,7 @@ import vendor.lineage.health.ChargingControlSupportedMode;
 import vendor.lineage.health.IChargingControl;
 
 import java.io.PrintWriter;
-import java.util.Objects;
+import java.util.function.Supplier;
 
 public class Toggle extends ChargingControlProvider {
     protected final int mChargingLimitMargin;
@@ -64,9 +64,9 @@ public class Toggle extends ChargingControlProvider {
     // Only when the battery level is above this limit will the charging control be activated.
     private final static int CHARGE_CTRL_MIN_LEVEL = 80;
 
-    public Toggle(IChargingControl chargingControl,
+    public Toggle(Supplier<IChargingControl> chargingControlSupplier,
             Context context) {
-        super(context, chargingControl);
+        super(context, chargingControlSupplier);
 
         boolean isBypassSupported = isHALModeSupported(
                 ChargingControlSupportedMode.BYPASS | ChargingControlSupportedMode.TOGGLE);
@@ -138,19 +138,28 @@ public class Toggle extends ChargingControlProvider {
             stage = chgCtrlStage.STAGE_INITIAL;
         }
 
-        final BatteryUsageStats batteryUsageStats = Objects.requireNonNull(
-                mContext.getSystemService(
-                        BatteryStatsManager.class)).getBatteryUsageStats();
-        long remaining = batteryUsageStats.getChargeTimeRemainingMs();
-        remaining += mChargingTimeMargin;
-        Log.i(TAG, "Current estimated time to full: " + msToHMSString(remaining));
+        long rawRemaining = -1;
+        BatteryStatsManager bsm = mContext.getSystemService(BatteryStatsManager.class);
+        if (bsm != null) {
+            try (BatteryUsageStats batteryUsageStats = bsm.getBatteryUsageStats()) {
+                if (batteryUsageStats != null) {
+                    rawRemaining = batteryUsageStats.getChargeTimeRemainingMs();
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Failed reading BatteryUsageStats", e);
+            }
+        }
+        long remaining = rawRemaining >= 0 ? rawRemaining + mChargingTimeMargin : -1;
+        if (remaining >= 0) {
+            Log.i(TAG, "Current estimated time to full: " + msToHMSString(remaining));
+        }
 
         long deltaTime = targetTime - currentTime;
         Log.i(TAG, "Current time to target: " + msToHMSString(deltaTime));
 
         switch (stage) {
             case STAGE_NONE, STAGE_INITIAL -> {
-                if (!plugged || batteryPct < CHARGE_CTRL_MIN_LEVEL || remaining == -1) {
+                if (!plugged || batteryPct < CHARGE_CTRL_MIN_LEVEL || remaining < 0) {
                     // NONE/INITIAL -> INITIAL: If battery level < 80%
                     return chgCtrlStage.STAGE_INITIAL;
                 } else if (deltaTime > remaining) {
@@ -198,11 +207,15 @@ public class Toggle extends ChargingControlProvider {
     }
 
     private boolean setChargingEnabled(boolean enabled) {
+        IChargingControl hal = getChargingControl();
+        if (hal == null) {
+            return false;
+        }
         try {
             if (mToggleSetAlways) {
-                mChargingControl.setChargingEnabled(enabled);
-            } else if (mChargingControl.getChargingEnabled() != enabled) {
-                mChargingControl.setChargingEnabled(enabled);
+                hal.setChargingEnabled(enabled);
+            } else if (hal.getChargingEnabled() != enabled) {
+                hal.setChargingEnabled(enabled);
             }
             return true;
         } catch (Exception e) {
@@ -223,8 +236,11 @@ public class Toggle extends ChargingControlProvider {
 
     @Override
     protected void onReset() {
+        IChargingControl hal = getChargingControl();
         try {
-            mChargingControl.setChargingEnabled(true);
+            if (hal != null) {
+                hal.setChargingEnabled(true);
+            }
             mIsLimitSet = false;
             mSavedTargetTime = 0;
             mEstimatedFullTime = 0;

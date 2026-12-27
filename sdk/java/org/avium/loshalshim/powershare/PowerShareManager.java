@@ -20,7 +20,7 @@ import org.avium.loshalshim.app.LineageContextConstants;
 public final class PowerShareManager {
     private static final String TAG = "PowerShareManager";
     private static PowerShareManager sInstance;
-    private static IPowerShareService sService;
+    private static volatile IPowerShareService sService;
 
     private PowerShareManager(Context context) {
         sService = getService();
@@ -34,7 +34,7 @@ public final class PowerShareManager {
         return sInstance;
     }
 
-    public static IPowerShareService getService() {
+    public static synchronized IPowerShareService getService() {
         if (sService != null && sService.asBinder().isBinderAlive()) {
             return sService;
         }

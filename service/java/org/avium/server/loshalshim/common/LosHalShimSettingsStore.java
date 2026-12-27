@@ -7,6 +7,7 @@ package org.avium.server.loshalshim.common;
 
 import android.app.ActivityManager;
 import android.net.Uri;
+import android.os.Binder;
 import android.os.Environment;
 import android.os.FileUtils;
 import android.os.Handler;
@@ -70,7 +71,14 @@ public final class LosHalShimSettingsStore {
 
     private static int resolveUserId(int userId) {
         if (userId == UserHandle.USER_CURRENT || userId == UserHandle.USER_CURRENT_OR_SELF) {
-            return ActivityManager.getCurrentUser();
+            final long token = Binder.clearCallingIdentity();
+            try {
+                return ActivityManager.getCurrentUser();
+            } catch (Throwable t) {
+                return UserHandle.USER_SYSTEM;
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
         }
         return userId < 0 ? UserHandle.USER_SYSTEM : userId;
     }

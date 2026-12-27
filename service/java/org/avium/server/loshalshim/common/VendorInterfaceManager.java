@@ -1,5 +1,6 @@
 /*
  * SPDX-FileCopyrightText: The LineageOS Project
+ * SPDX-FileCopyrightText: 2026 The AviumUI Project
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -16,8 +17,9 @@ import java.lang.reflect.Method;
 import java.util.function.Consumer;
 
 /**
- * A manager for AIDL vendor interfaces.
- * Call {@link #start()} to start fetching the interface.
+ * A thread-safe manager for AIDL vendor interfaces with non-blocking fast-path binding
+ * and asynchronous wait/reconnection on binder death so SystemServer boot and binder
+ * threads never stall on slow or crash-looping vendor HALs.
  *
  * @param <T> The interface type
  */
@@ -29,28 +31,32 @@ public class VendorInterfaceManager<T extends IInterface> {
     private final Consumer<T> mOnBind;
     private final Runnable mOnDeath;
 
-    private T mService;
+    private final Object mLock = new Object();
+    private volatile T mService;
+    private boolean mConnecting;
 
     private final IBinder.DeathRecipient mDeathRecipient = new IBinder.DeathRecipient() {
         @Override
         public void binderDied() {
-            Log.e(TAG, mInterfaceName + ": Service died");
+            Log.w(TAG, mInterfaceName + ": Service died");
 
-            mService = null;
+            synchronized (mLock) {
+                mService = null;
+            }
 
-            mOnDeath.run();
+            if (mOnDeath != null) {
+                try {
+                    mOnDeath.run();
+                } catch (Throwable t) {
+                    Log.w(TAG, mInterfaceName + ": onDeath callback threw", t);
+                }
+            }
 
-            // Retry fetching the service
-            fetchInterface();
+            // Reconnect asynchronously off the binder thread
+            scheduleAsyncConnect();
         }
     };
 
-    /**
-     * @param interfaceName The name of the interface
-     * @param stubClass T.Stub.class
-     * @param onBind The callback when the interface is bound
-     * @param onDeath The callback when the interface dies
-     */
     public VendorInterfaceManager(String interfaceName, Class<?> stubClass, Consumer<T> onBind,
             Runnable onDeath) {
         mInterfaceName = interfaceName;
@@ -64,60 +70,105 @@ public class VendorInterfaceManager<T extends IInterface> {
     }
 
     /**
-     * Attach to the interface.
+     * Attach to the interface. Uses non-blocking checkService first for immediate availability;
+     * if declared but not yet registered, waits asynchronously on a background thread.
      */
     public void start() {
-        fetchInterface();
+        if (!isDeclared()) {
+            return;
+        }
+        IBinder binder = ServiceManager.checkService(mInterfaceName);
+        if (binder != null && binder.isBinderAlive()) {
+            if (attachBinder(binder)) {
+                return;
+            }
+        }
+        scheduleAsyncConnect();
     }
 
     public boolean isDeclared() {
-        return ServiceManager.isDeclared(mInterfaceName);
+        try {
+            return ServiceManager.isDeclared(mInterfaceName);
+        } catch (Throwable t) {
+            Log.w(TAG, mInterfaceName + ": isDeclared check failed", t);
+            return false;
+        }
     }
 
     public boolean isAvailable() {
-        return mService != null;
+        T svc = mService;
+        return svc != null && svc.asBinder().isBinderAlive();
     }
 
     public T getInterface() {
         return mService;
     }
 
-    /**
-     * Fetches the interface from the service manager and update {@link #mService}.
-     * It may still be null if the interface is not declared.
-     */
-    private void fetchInterface() {
-        if (mService != null) {
-            return;
+    private void scheduleAsyncConnect() {
+        synchronized (mLock) {
+            if (mService != null || mConnecting) {
+                return;
+            }
+            if (!isDeclared()) {
+                return;
+            }
+            mConnecting = true;
         }
 
-        if (!isDeclared()) {
-            return;
-        }
+        Thread t = new Thread(() -> {
+            try {
+                Log.i(TAG, mInterfaceName + ": Waiting for declared service");
+                IBinder binder = ServiceManager.waitForDeclaredService(mInterfaceName);
+                if (binder != null) {
+                    attachBinder(binder);
+                }
+            } catch (Throwable e) {
+                Log.e(TAG, mInterfaceName + ": Failed waiting for service", e);
+            } finally {
+                synchronized (mLock) {
+                    mConnecting = false;
+                }
+            }
+        }, "LosHalBind-" + mInterfaceName);
+        t.setDaemon(true);
+        t.start();
+    }
 
-        Log.i(TAG, mInterfaceName + ": Connecting");
-
-        T service = asInterface(ServiceManager.waitForDeclaredService(mInterfaceName));
+    private boolean attachBinder(IBinder binder) {
+        T service = asInterface(binder);
         if (service == null) {
-            return;
+            return false;
+        }
+
+        synchronized (mLock) {
+            if (mService != null && mService.asBinder().isBinderAlive()) {
+                return true;
+            }
+            try {
+                service.asBinder().linkToDeath(mDeathRecipient, 0);
+            } catch (RemoteException e) {
+                Log.e(TAG, mInterfaceName + ": Died while connecting", e);
+                return false;
+            }
+            mService = service;
         }
 
         Log.i(TAG, mInterfaceName + ": Connected");
-
-        try {
-            service.asBinder().linkToDeath(mDeathRecipient, 0);
-        } catch (RemoteException e) {
-            Log.e(TAG, mInterfaceName + ": Died while connecting", e);
-            return;
+        if (mOnBind != null) {
+            try {
+                mOnBind.accept(service);
+            } catch (Throwable t) {
+                Log.w(TAG, mInterfaceName + ": onBind callback threw", t);
+            }
         }
-
-        mService = service;
-
-        mOnBind.accept(service);
+        return true;
     }
 
     @SuppressWarnings("unchecked")
     private T asInterface(IBinder binder) {
+        if (binder == null) {
+            return null;
+        }
         try {
             return (T) mAsInterfaceMethod.invoke(null, binder);
         } catch (IllegalAccessException | InvocationTargetException e) {

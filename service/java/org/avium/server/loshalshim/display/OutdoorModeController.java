@@ -122,7 +122,9 @@ public class OutdoorModeController extends LiveDisplayFeature {
         pw.println("    mIsNight=" + isNight());
         pw.println("    hardware state=" +
                 mHardware.get(LineageHardwareManager.FEATURE_SUNLIGHT_ENHANCEMENT));
-        mLuxObserver.dump(pw);
+        if (mLuxObserver != null) {
+            mLuxObserver.dump(pw);
+        }
     }
 
     private synchronized void updateSensorState() {

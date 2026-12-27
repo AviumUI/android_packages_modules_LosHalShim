@@ -131,7 +131,7 @@ public class LiveDisplayManager {
     private LiveDisplayConfig mConfig;
 
     private static LiveDisplayManager sInstance;
-    private static ILiveDisplayService sService;
+    private static volatile ILiveDisplayService sService;
 
     /**
      * @hide to prevent subclassing from outside of the framework
@@ -163,7 +163,7 @@ public class LiveDisplayManager {
     }
 
     /** @hide */
-    public static ILiveDisplayService getService() {
+    public static synchronized ILiveDisplayService getService() {
         if (sService != null && sService.asBinder().isBinderAlive()) {
             return sService;
         }

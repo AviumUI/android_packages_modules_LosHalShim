@@ -6,6 +6,7 @@
 package org.avium.loshalshim.hardware;
 
 import android.content.Context;
+import android.os.DeadObjectException;
 import android.os.IBinder;
 import android.os.RemoteException;
 import android.os.ServiceManager;
@@ -174,7 +175,7 @@ public final class LineageHardwareManager {
         FEATURE_READING_ENHANCEMENT
     );
 
-    private static ILineageHardwareService sService;
+    private static volatile ILineageHardwareService sService;
     private static LineageHardwareManager sLineageHardwareManagerInstance;
 
     private Context mContext;
@@ -182,7 +183,7 @@ public final class LineageHardwareManager {
     private final ArrayMap<String, String> mDisplayModeMappings = new ArrayMap<String, String>();
     private final boolean mFilterDisplayModes;
 
-    private HashMap<Integer, IBinder> mAIDLMap = new HashMap<Integer, IBinder>();
+    private final HashMap<Integer, IBinder> mAIDLMap = new HashMap<Integer, IBinder>();
 
     /**
      * @hide to prevent subclassing from outside of the framework
@@ -219,7 +220,7 @@ public final class LineageHardwareManager {
      * @param context
      * @return {@link LineageHardwareManager}
      */
-    public static LineageHardwareManager getInstance(Context context) {
+    public static synchronized LineageHardwareManager getInstance(Context context) {
         if (sLineageHardwareManagerInstance == null) {
             sLineageHardwareManagerInstance = new LineageHardwareManager(context);
         }
@@ -227,7 +228,7 @@ public final class LineageHardwareManager {
     }
 
     /** @hide */
-    public static ILineageHardwareService getService() {
+    public static synchronized ILineageHardwareService getService() {
         if (sService != null && sService.asBinder().isBinderAlive()) {
             return sService;
         }
@@ -256,18 +257,34 @@ public final class LineageHardwareManager {
     }
 
     private boolean isSupportedAIDL(int feature) {
-        IBinder cached = mAIDLMap.get(feature);
-        if (cached != null) {
-            if (cached.isBinderAlive()) {
-                return true;
+        return getAIDLBinder(feature) != null;
+    }
+
+    private IBinder getAIDLBinder(int feature) {
+        synchronized (mAIDLMap) {
+            IBinder cached = mAIDLMap.get(feature);
+            if (cached != null) {
+                if (cached.isBinderAlive()) {
+                    return cached;
+                }
+                mAIDLMap.remove(feature);
+            } else if (mAIDLMap.containsKey(feature)) {
+                return null;
             }
-            mAIDLMap.remove(feature);
         }
-        if (!mAIDLMap.containsKey(feature)) {
-            mAIDLMap.put(feature, getAIDLServiceSafe(feature));
+        IBinder fresh = getAIDLServiceSafe(feature);
+        synchronized (mAIDLMap) {
+            mAIDLMap.put(feature, fresh);
         }
-        IBinder b = mAIDLMap.get(feature);
-        return b != null && b.isBinderAlive();
+        return (fresh != null && fresh.isBinderAlive()) ? fresh : null;
+    }
+
+    private void invalidateAIDLBinder(int feature, IBinder stale) {
+        synchronized (mAIDLMap) {
+            if (mAIDLMap.get(feature) == stale) {
+                mAIDLMap.remove(feature);
+            }
+        }
     }
 
     private IBinder getAIDLServiceSafe(int feature) {
@@ -377,9 +394,9 @@ public final class LineageHardwareManager {
             throw new IllegalArgumentException(feature + " is not a boolean");
         }
 
+        IBinder b = getAIDLBinder(feature);
         try {
-            if (isSupportedAIDL(feature)) {
-                IBinder b = mAIDLMap.get(feature);
+            if (b != null) {
                 switch (feature) {
                     case FEATURE_ADAPTIVE_BACKLIGHT:
                         return IAdaptiveBacklight.Stub.asInterface(b).getEnabled();
@@ -407,6 +424,8 @@ public final class LineageHardwareManager {
             } else if (checkService()) {
                 return sService.get(feature);
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(feature, b);
         } catch (Exception e) {
         }
         return false;
@@ -427,9 +446,9 @@ public final class LineageHardwareManager {
             throw new IllegalArgumentException(feature + " is not a boolean");
         }
 
+        IBinder b = getAIDLBinder(feature);
         try {
-            if (isSupportedAIDL(feature)) {
-                IBinder b = mAIDLMap.get(feature);
+            if (b != null) {
                 switch (feature) {
                     case FEATURE_ADAPTIVE_BACKLIGHT:
                         IAdaptiveBacklight.Stub.asInterface(b).setEnabled(enable);
@@ -469,6 +488,9 @@ public final class LineageHardwareManager {
                         break;
                     case FEATURE_READING_ENHANCEMENT:
                         IReadingEnhancement.Stub.asInterface(b).setEnabled(enable);
+                        LineageSettings.System.putInt(mContext.getContentResolver(),
+                                LineageSettings.System.DISPLAY_READING_MODE,
+                                enable ? 1 : 0);
                         break;
                     case FEATURE_SUNLIGHT_ENHANCEMENT:
                         ISunlightEnhancement.Stub.asInterface(b).setEnabled(enable);
@@ -482,8 +504,16 @@ public final class LineageHardwareManager {
                 }
                 return true;
             } else if (checkService()) {
-                return sService.set(feature, enable);
+                boolean ok = sService.set(feature, enable);
+                if (ok && feature == FEATURE_READING_ENHANCEMENT) {
+                    LineageSettings.System.putInt(mContext.getContentResolver(),
+                            LineageSettings.System.DISPLAY_READING_MODE,
+                            enable ? 1 : 0);
+                }
+                return ok;
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(feature, b);
         } catch (Exception e) {
         }
         return false;
@@ -519,16 +549,16 @@ public final class LineageHardwareManager {
     public static final int COLOR_CALIBRATION_MAX_INDEX = 4;
 
     private int[] getDisplayColorCalibrationArray() {
+        IBinder b = getAIDLBinder(FEATURE_DISPLAY_COLOR_CALIBRATION);
         try {
-            if (isSupportedAIDL(FEATURE_DISPLAY_COLOR_CALIBRATION)) {
-                IDisplayColorCalibration displayColorCalibration =
-                        IDisplayColorCalibration.Stub.asInterface(
-                                mAIDLMap.get(FEATURE_DISPLAY_COLOR_CALIBRATION));
-                return displayColorCalibration.getCalibration();
+            if (b != null) {
+                return IDisplayColorCalibration.Stub.asInterface(b).getCalibration();
             }
             if (checkService()) {
                 return sService.getDisplayColorCalibration();
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_DISPLAY_COLOR_CALIBRATION, b);
         } catch (RemoteException | RuntimeException e) {
         }
         return null;
@@ -549,12 +579,13 @@ public final class LineageHardwareManager {
      * @return The minimum value for all colors
      */
     public int getDisplayColorCalibrationMin() {
-        if (isSupportedAIDL(FEATURE_DISPLAY_COLOR_CALIBRATION)) {
-            IDisplayColorCalibration displayColorCalibration =
-                    IDisplayColorCalibration.Stub.asInterface(
-                            mAIDLMap.get(FEATURE_DISPLAY_COLOR_CALIBRATION));
+        IBinder b = getAIDLBinder(FEATURE_DISPLAY_COLOR_CALIBRATION);
+        if (b != null) {
             try {
-                return displayColorCalibration.getMinValue();
+                return IDisplayColorCalibration.Stub.asInterface(b).getMinValue();
+            } catch (DeadObjectException e) {
+                invalidateAIDLBinder(FEATURE_DISPLAY_COLOR_CALIBRATION, b);
+                return 0;
             } catch (RemoteException | RuntimeException e) {
                 return 0;
             }
@@ -567,12 +598,13 @@ public final class LineageHardwareManager {
      * @return The maximum value for all colors
      */
     public int getDisplayColorCalibrationMax() {
-        if (isSupportedAIDL(FEATURE_DISPLAY_COLOR_CALIBRATION)) {
-            IDisplayColorCalibration displayColorCalibration =
-                    IDisplayColorCalibration.Stub.asInterface(
-                            mAIDLMap.get(FEATURE_DISPLAY_COLOR_CALIBRATION));
+        IBinder b = getAIDLBinder(FEATURE_DISPLAY_COLOR_CALIBRATION);
+        if (b != null) {
             try {
-                return displayColorCalibration.getMaxValue();
+                return IDisplayColorCalibration.Stub.asInterface(b).getMaxValue();
+            } catch (DeadObjectException e) {
+                invalidateAIDLBinder(FEATURE_DISPLAY_COLOR_CALIBRATION, b);
+                return 0;
             } catch (RemoteException | RuntimeException e) {
                 return 0;
             }
@@ -591,17 +623,17 @@ public final class LineageHardwareManager {
      * @return true on success, false otherwise.
      */
     public boolean setDisplayColorCalibration(int[] rgb) {
+        IBinder b = getAIDLBinder(FEATURE_DISPLAY_COLOR_CALIBRATION);
         try {
-            if (isSupportedAIDL(FEATURE_DISPLAY_COLOR_CALIBRATION)) {
-                IDisplayColorCalibration displayColorCalibration =
-                        IDisplayColorCalibration.Stub.asInterface(
-                                mAIDLMap.get(FEATURE_DISPLAY_COLOR_CALIBRATION));
-                displayColorCalibration.setCalibration(rgb);
+            if (b != null) {
+                IDisplayColorCalibration.Stub.asInterface(b).setCalibration(rgb);
                 return true;
             }
             if (checkService()) {
                 return sService.setDisplayColorCalibration(rgb);
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_DISPLAY_COLOR_CALIBRATION, b);
         } catch (RemoteException | RuntimeException e) {
         }
         return false;
@@ -612,12 +644,14 @@ public final class LineageHardwareManager {
      */
     public DisplayMode[] getDisplayModes() {
         DisplayMode[] modes = null;
+        IBinder b = getAIDLBinder(FEATURE_DISPLAY_MODES);
         try {
-            if (isSupportedAIDL(FEATURE_DISPLAY_MODES)) {
-                IDisplayModes displayModes =
-                        IDisplayModes.Stub.asInterface(mAIDLMap.get(FEATURE_DISPLAY_MODES));
-                modes = AIDLHelper.fromAIDLModes(displayModes.getDisplayModes());
+            if (b != null) {
+                modes = AIDLHelper.fromAIDLModes(
+                        IDisplayModes.Stub.asInterface(b).getDisplayModes());
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_DISPLAY_MODES, b);
         } catch (RemoteException | RuntimeException e) {
         } finally {
             if (modes == null) {
@@ -639,12 +673,14 @@ public final class LineageHardwareManager {
      */
     public DisplayMode getCurrentDisplayMode() {
         DisplayMode mode = null;
+        IBinder b = getAIDLBinder(FEATURE_DISPLAY_MODES);
         try {
-            if (isSupportedAIDL(FEATURE_DISPLAY_MODES)) {
-                IDisplayModes displayModes =
-                        IDisplayModes.Stub.asInterface(mAIDLMap.get(FEATURE_DISPLAY_MODES));
-                mode = AIDLHelper.fromAIDLMode(displayModes.getCurrentDisplayMode());
+            if (b != null) {
+                mode = AIDLHelper.fromAIDLMode(
+                        IDisplayModes.Stub.asInterface(b).getCurrentDisplayMode());
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_DISPLAY_MODES, b);
         } catch (RemoteException | RuntimeException e) {
         } finally {
             return mode != null ? remapDisplayMode(mode) : null;
@@ -656,12 +692,14 @@ public final class LineageHardwareManager {
      */
     public DisplayMode getDefaultDisplayMode() {
         DisplayMode mode = null;
+        IBinder b = getAIDLBinder(FEATURE_DISPLAY_MODES);
         try {
-            if (isSupportedAIDL(FEATURE_DISPLAY_MODES)) {
-                IDisplayModes displayModes =
-                        IDisplayModes.Stub.asInterface(mAIDLMap.get(FEATURE_DISPLAY_MODES));
-                mode = AIDLHelper.fromAIDLMode(displayModes.getDefaultDisplayMode());
+            if (b != null) {
+                mode = AIDLHelper.fromAIDLMode(
+                        IDisplayModes.Stub.asInterface(b).getDefaultDisplayMode());
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_DISPLAY_MODES, b);
         } catch (RemoteException | RuntimeException e) {
         } finally {
             return mode != null ? remapDisplayMode(mode) : null;
@@ -672,13 +710,15 @@ public final class LineageHardwareManager {
      * @return true if setting the mode was successful
      */
     public boolean setDisplayMode(DisplayMode mode, boolean makeDefault) {
+        if (mode == null) return false;
+        IBinder b = getAIDLBinder(FEATURE_DISPLAY_MODES);
         try {
-            if (isSupportedAIDL(FEATURE_DISPLAY_MODES)) {
-                IDisplayModes displayModes =
-                        IDisplayModes.Stub.asInterface(mAIDLMap.get(FEATURE_DISPLAY_MODES));
-                displayModes.setDisplayMode(mode.id, makeDefault);
+            if (b != null) {
+                IDisplayModes.Stub.asInterface(b).setDisplayMode(mode.id, makeDefault);
                 return true;
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_DISPLAY_MODES, b);
         } catch (RemoteException | RuntimeException e) {
         }
         return false;
@@ -701,12 +741,14 @@ public final class LineageHardwareManager {
      * @return the available range for color temperature adjustments
      */
     public Range<Integer> getColorBalanceRange() {
+        IBinder b = getAIDLBinder(FEATURE_COLOR_BALANCE);
         try {
-            if (isSupportedAIDL(FEATURE_COLOR_BALANCE)) {
-                IColorBalance colorBalance =
-                        IColorBalance.Stub.asInterface(mAIDLMap.get(FEATURE_COLOR_BALANCE));
-                return AIDLHelper.fromAIDLRange(colorBalance.getColorBalanceRange());
+            if (b != null) {
+                return AIDLHelper.fromAIDLRange(
+                        IColorBalance.Stub.asInterface(b).getColorBalanceRange());
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_COLOR_BALANCE, b);
         } catch (RemoteException | RuntimeException e) {
         }
         return new Range<Integer>(0, 0);
@@ -716,12 +758,13 @@ public final class LineageHardwareManager {
      * @return the current color balance value
      */
     public int getColorBalance() {
+        IBinder b = getAIDLBinder(FEATURE_COLOR_BALANCE);
         try {
-            if (isSupportedAIDL(FEATURE_COLOR_BALANCE)) {
-                IColorBalance colorBalance =
-                        IColorBalance.Stub.asInterface(mAIDLMap.get(FEATURE_COLOR_BALANCE));
-                return colorBalance.getColorBalance();
+            if (b != null) {
+                return IColorBalance.Stub.asInterface(b).getColorBalance();
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_COLOR_BALANCE, b);
         } catch (RemoteException | RuntimeException e) {
         }
         return 0;
@@ -735,13 +778,14 @@ public final class LineageHardwareManager {
      * @return true if success
      */
     public boolean setColorBalance(int value) {
+        IBinder b = getAIDLBinder(FEATURE_COLOR_BALANCE);
         try {
-            if (isSupportedAIDL(FEATURE_COLOR_BALANCE)) {
-                IColorBalance colorBalance =
-                        IColorBalance.Stub.asInterface(mAIDLMap.get(FEATURE_COLOR_BALANCE));
-                colorBalance.setColorBalance(value);
+            if (b != null) {
+                IColorBalance.Stub.asInterface(b).setColorBalance(value);
                 return true;
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_COLOR_BALANCE, b);
         } catch (RemoteException | RuntimeException e) {
         }
         return false;
@@ -753,12 +797,14 @@ public final class LineageHardwareManager {
      * @return HSIC object with current settings
      */
     public HSIC getPictureAdjustment() {
+        IBinder b = getAIDLBinder(FEATURE_PICTURE_ADJUSTMENT);
         try {
-            if (isSupportedAIDL(FEATURE_PICTURE_ADJUSTMENT)) {
-                IPictureAdjustment pictureAdjustment = IPictureAdjustment.Stub.asInterface(
-                        mAIDLMap.get(FEATURE_PICTURE_ADJUSTMENT));
-                return AIDLHelper.fromAIDLHSIC(pictureAdjustment.getPictureAdjustment());
+            if (b != null) {
+                return AIDLHelper.fromAIDLHSIC(
+                        IPictureAdjustment.Stub.asInterface(b).getPictureAdjustment());
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_PICTURE_ADJUSTMENT, b);
         } catch (RemoteException | RuntimeException e) {
         }
         return null;
@@ -770,12 +816,14 @@ public final class LineageHardwareManager {
      * @return HSIC object with default settings
      */
     public HSIC getDefaultPictureAdjustment() {
+        IBinder b = getAIDLBinder(FEATURE_PICTURE_ADJUSTMENT);
         try {
-            if (isSupportedAIDL(FEATURE_PICTURE_ADJUSTMENT)) {
-                IPictureAdjustment pictureAdjustment = IPictureAdjustment.Stub.asInterface(
-                        mAIDLMap.get(FEATURE_PICTURE_ADJUSTMENT));
-                return AIDLHelper.fromAIDLHSIC(pictureAdjustment.getDefaultPictureAdjustment());
+            if (b != null) {
+                return AIDLHelper.fromAIDLHSIC(
+                        IPictureAdjustment.Stub.asInterface(b).getDefaultPictureAdjustment());
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_PICTURE_ADJUSTMENT, b);
         } catch (RemoteException | RuntimeException e) {
         }
         return null;
@@ -788,13 +836,16 @@ public final class LineageHardwareManager {
      * @return true if success
      */
     public boolean setPictureAdjustment(final HSIC hsic) {
+        if (hsic == null) return false;
+        IBinder b = getAIDLBinder(FEATURE_PICTURE_ADJUSTMENT);
         try {
-            if (isSupportedAIDL(FEATURE_PICTURE_ADJUSTMENT)) {
-                IPictureAdjustment pictureAdjustment = IPictureAdjustment.Stub.asInterface(
-                        mAIDLMap.get(FEATURE_PICTURE_ADJUSTMENT));
-                pictureAdjustment.setPictureAdjustment(AIDLHelper.toAIDLHSIC(hsic));
+            if (b != null) {
+                IPictureAdjustment.Stub.asInterface(b)
+                        .setPictureAdjustment(AIDLHelper.toAIDLHSIC(hsic));
                 return true;
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_PICTURE_ADJUSTMENT, b);
         } catch (RemoteException | RuntimeException e) {
         }
         return false;
@@ -806,10 +857,10 @@ public final class LineageHardwareManager {
      * @return range list
      */
     public List<Range<Float>> getPictureAdjustmentRanges() {
+        IBinder b = getAIDLBinder(FEATURE_PICTURE_ADJUSTMENT);
         try {
-            if (isSupportedAIDL(FEATURE_PICTURE_ADJUSTMENT)) {
-                IPictureAdjustment pictureAdjustment = IPictureAdjustment.Stub.asInterface(
-                        mAIDLMap.get(FEATURE_PICTURE_ADJUSTMENT));
+            if (b != null) {
+                IPictureAdjustment pictureAdjustment = IPictureAdjustment.Stub.asInterface(b);
                 return Arrays.asList(
                         AIDLHelper.fromAIDLRange(pictureAdjustment.getHueRange()),
                         AIDLHelper.fromAIDLRange(pictureAdjustment.getSaturationRange()),
@@ -817,6 +868,8 @@ public final class LineageHardwareManager {
                         AIDLHelper.fromAIDLRange(pictureAdjustment.getContrastRange()),
                         AIDLHelper.fromAIDLRange(pictureAdjustment.getSaturationThresholdRange()));
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_PICTURE_ADJUSTMENT, b);
         } catch (RemoteException | RuntimeException e) {
         }
         return null;
@@ -826,12 +879,14 @@ public final class LineageHardwareManager {
      * @return a list of available touchscreen gestures on the devices
      */
     public TouchscreenGesture[] getTouchscreenGestures() {
+        IBinder b = getAIDLBinder(FEATURE_TOUCHSCREEN_GESTURES);
         try {
-            if (isSupportedAIDL(FEATURE_TOUCHSCREEN_GESTURES)) {
-                ITouchscreenGesture touchscreenGesture = ITouchscreenGesture.Stub.asInterface(
-                        mAIDLMap.get(FEATURE_TOUCHSCREEN_GESTURES));
-                return AIDLHelper.fromAIDLGestures(touchscreenGesture.getSupportedGestures());
+            if (b != null) {
+                return AIDLHelper.fromAIDLGestures(
+                        ITouchscreenGesture.Stub.asInterface(b).getSupportedGestures());
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_TOUCHSCREEN_GESTURES, b);
         } catch (Exception e) {
         }
         return null;
@@ -842,16 +897,19 @@ public final class LineageHardwareManager {
      */
     public boolean setTouchscreenGestureEnabled(
             TouchscreenGesture gesture, boolean state) {
+        if (gesture == null) return false;
+        IBinder b = getAIDLBinder(FEATURE_TOUCHSCREEN_GESTURES);
         try {
-            if (isSupportedAIDL(FEATURE_TOUCHSCREEN_GESTURES)) {
-                ITouchscreenGesture touchscreenGesture = ITouchscreenGesture.Stub.asInterface(
-                        mAIDLMap.get(FEATURE_TOUCHSCREEN_GESTURES));
-                touchscreenGesture.setGestureEnabled(AIDLHelper.toAIDLGesture(gesture), state);
+            if (b != null) {
+                ITouchscreenGesture.Stub.asInterface(b)
+                        .setGestureEnabled(AIDLHelper.toAIDLGesture(gesture), state);
                 LineageSettings.System.putInt(mContext.getContentResolver(),
                         LineageSettings.System.TOUCHSCREEN_GESTURE_PREFIX + gesture.id,
                         state ? 1 : 0);
                 return true;
             }
+        } catch (DeadObjectException e) {
+            if (b != null) invalidateAIDLBinder(FEATURE_TOUCHSCREEN_GESTURES, b);
         } catch (Exception e) {
         }
         return false;

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2015-2016 The CyanogenMod Project
  * SPDX-FileCopyrightText: The LineageOS Project
+ * SPDX-FileCopyrightText: 2026 The AviumUI Project
  * SPDX-License-Identifier: Apache-2.0
  */
 package org.avium.server.loshalshim;
@@ -8,10 +9,14 @@ package org.avium.server.loshalshim;
 import static com.android.server.display.color.DisplayTransformManager.LEVEL_COLOR_MATRIX_GRAYSCALE;
 import static com.android.server.display.color.DisplayTransformManager.LEVEL_COLOR_MATRIX_NIGHT_DISPLAY;
 
+import android.Manifest;
+import android.app.ActivityManager;
+import android.app.IUserSwitchObserver;
 import android.content.Context;
-import android.content.Intent;
 import android.hardware.display.ColorDisplayManager;
 import android.os.IBinder;
+import android.os.IRemoteCallback;
+import android.os.RemoteException;
 import android.os.UserHandle;
 import android.util.Log;
 
@@ -19,30 +24,68 @@ import com.android.server.LocalServices;
 import com.android.server.display.color.DisplayTransformManager;
 
 import org.avium.loshalshim.app.LineageContextConstants;
-import org.avium.loshalshim.internal.hal.LosHalShimResources;
-import org.avium.server.loshalshim.common.LosHalShimSettingsStore;
-import org.avium.server.loshalshim.touch.TouchscreenGestureKeyHandler;
 import org.avium.loshalshim.hardware.ILineageHardwareService;
 import org.avium.loshalshim.hardware.LineageHardwareManager;
 import org.avium.loshalshim.hardware.TouchscreenGesture;
+import org.avium.loshalshim.internal.hal.LosHalShimResources;
 import org.avium.loshalshim.providers.LineageSettings;
+import org.avium.server.loshalshim.common.LosHalShimSettingsStore;
+import org.avium.server.loshalshim.touch.TouchscreenGestureKeyHandler;
+
+import java.io.FileDescriptor;
+import java.io.PrintWriter;
+import java.util.Arrays;
 
 /** @hide */
 public class LineageHardwareService extends LineageSystemService {
 
-    private static final boolean DEBUG = true;
     private static final String TAG = LineageHardwareService.class.getSimpleName();
 
     private final Context mContext;
     private final LineageHardwareInterface mLineageHwImpl;
+    private TouchscreenGestureKeyHandler mGestureKeyHandler;
+
+    private final IUserSwitchObserver mUserSwitchObserver = new IUserSwitchObserver.Stub() {
+        @Override
+        public void onBeforeUserSwitching(int newUserId, IRemoteCallback reply)
+                throws RemoteException {
+            if (reply != null) {
+                reply.sendResult(null);
+            }
+        }
+
+        @Override
+        public void onUserSwitching(int newUserId, IRemoteCallback reply)
+                throws RemoteException {
+            if (reply != null) {
+                reply.sendResult(null);
+            }
+        }
+
+        @Override
+        public void onUserSwitchComplete(int newUserId) {
+            restorePersistedHardwareFeatures();
+            if (mGestureKeyHandler != null) {
+                mGestureKeyHandler.onUserSwitched();
+            }
+        }
+
+        @Override
+        public void onForegroundProfileSwitch(int newProfileId) {
+        }
+
+        @Override
+        public void onLockedBootComplete(int newUserId) {
+        }
+    };
 
     private interface LineageHardwareInterface {
-        public int getSupportedFeatures();
-        public boolean get(int feature);
-        public boolean set(int feature, boolean enable);
+        int getSupportedFeatures();
+        boolean get(int feature);
+        boolean set(int feature, boolean enable);
 
-        public int[] getDisplayColorCalibration();
-        public boolean setDisplayColorCalibration(int[] rgb);
+        int[] getDisplayColorCalibration();
+        boolean setDisplayColorCalibration(int[] rgb);
     }
 
     private class LegacyLineageHardware implements LineageHardwareInterface {
@@ -50,10 +93,6 @@ public class LineageHardwareService extends LineageSystemService {
         private final int MIN = 0;
         private final int MAX = 255;
 
-        /**
-         * Matrix and offset used for converting color to grayscale.
-         * Copied from com.android.server.accessibility.DisplayAdjustmentUtils.MATRIX_GRAYSCALE
-         */
         private final float[] MATRIX_GRAYSCALE = {
             .2126f, .2126f, .2126f, 0,
             .7152f, .7152f, .7152f, 0,
@@ -61,21 +100,13 @@ public class LineageHardwareService extends LineageSystemService {
                  0,      0,      0, 1
         };
 
-        /** Full color matrix and offset */
-        private final float[] MATRIX_NORMAL = {
-            1, 0, 0, 0,
-            0, 1, 0, 0,
-            0, 0, 1, 0,
-            0, 0, 0, 1
-        };
-
         private final int LEVEL_COLOR_MATRIX_CALIB = LEVEL_COLOR_MATRIX_NIGHT_DISPLAY + 1;
         private final int LEVEL_COLOR_MATRIX_READING = LEVEL_COLOR_MATRIX_GRAYSCALE + 1;
 
-        private boolean mAcceleratedTransform;
+        private final boolean mAcceleratedTransform;
         private DisplayTransformManager mDTMService;
 
-        private int[] mCurColors = { MAX, MAX, MAX };
+        private final int[] mCurColors = { MAX, MAX, MAX };
         private boolean mReadingEnhancementEnabled;
 
         private int mSupportedFeatures = 0;
@@ -93,19 +124,22 @@ public class LineageHardwareService extends LineageSystemService {
             return mSupportedFeatures;
         }
 
-        public boolean get(int feature) {
-            switch(feature) {
+        public synchronized boolean get(int feature) {
+            switch (feature) {
                 case LineageHardwareManager.FEATURE_READING_ENHANCEMENT:
-                    if (mAcceleratedTransform)
+                    if (mAcceleratedTransform) {
                         return mReadingEnhancementEnabled;
+                    }
+                    break;
                 default:
                     Log.e(TAG, "feature " + feature + " is not a boolean feature");
-                    return false;
+                    break;
             }
+            return false;
         }
 
-        public boolean set(int feature, boolean enable) {
-            switch(feature) {
+        public synchronized boolean set(int feature, boolean enable) {
+            switch (feature) {
                 case LineageHardwareManager.FEATURE_READING_ENHANCEMENT:
                     if (mAcceleratedTransform) {
                         if (mDTMService == null) {
@@ -116,62 +150,61 @@ public class LineageHardwareService extends LineageSystemService {
                         }
                         mReadingEnhancementEnabled = enable;
                         mDTMService.setColorMatrix(LEVEL_COLOR_MATRIX_READING,
-                                enable ? MATRIX_GRAYSCALE : MATRIX_NORMAL);
+                                enable ? MATRIX_GRAYSCALE : null);
                         return true;
                     }
+                    break;
                 default:
                     Log.e(TAG, "feature " + feature + " is not a boolean feature");
-                    return false;
+                    break;
             }
+            return false;
         }
 
         private float[] rgbToMatrix(int[] rgb) {
             float[] mat = new float[16];
-
             for (int i = 0; i < 3; i++) {
-                // Sanity check
-                if (rgb[i] > MAX)
-                    rgb[i] = MAX;
-                else if (rgb[i] < MIN)
-                    rgb[i] = MIN;
-
-                mat[i * 5] = (float)rgb[i] / (float)MAX;
+                mat[i * 5] = (float) rgb[i] / (float) MAX;
             }
-
             mat[15] = 1.0f;
             return mat;
         }
 
-        public int[] getDisplayColorCalibration() {
-            int[] rgb = mAcceleratedTransform ? mCurColors : null;
-            if (rgb == null || rgb.length != 3) {
-                Log.e(TAG, "Invalid color calibration string");
+        public synchronized int[] getDisplayColorCalibration() {
+            if (!mAcceleratedTransform) {
                 return null;
             }
             int[] currentCalibration = new int[5];
-            currentCalibration[LineageHardwareManager.COLOR_CALIBRATION_RED_INDEX] = rgb[0];
-            currentCalibration[LineageHardwareManager.COLOR_CALIBRATION_GREEN_INDEX] = rgb[1];
-            currentCalibration[LineageHardwareManager.COLOR_CALIBRATION_BLUE_INDEX] = rgb[2];
+            currentCalibration[LineageHardwareManager.COLOR_CALIBRATION_RED_INDEX] = mCurColors[0];
+            currentCalibration[LineageHardwareManager.COLOR_CALIBRATION_GREEN_INDEX] = mCurColors[1];
+            currentCalibration[LineageHardwareManager.COLOR_CALIBRATION_BLUE_INDEX] = mCurColors[2];
             currentCalibration[LineageHardwareManager.COLOR_CALIBRATION_MIN_INDEX] = MIN;
             currentCalibration[LineageHardwareManager.COLOR_CALIBRATION_MAX_INDEX] = MAX;
             return currentCalibration;
         }
 
-        public boolean setDisplayColorCalibration(int[] rgb) {
-            if (mAcceleratedTransform) {
-                if (mDTMService == null) {
-                    mDTMService = LocalServices.getService(DisplayTransformManager.class);
-                }
-                if (mDTMService == null) {
-                    return false;
-                }
-                mCurColors = rgb;
-                mDTMService.setColorMatrix(LEVEL_COLOR_MATRIX_CALIB, rgbToMatrix(rgb));
-                return true;
+        public synchronized boolean setDisplayColorCalibration(int[] rgb) {
+            if (!mAcceleratedTransform || rgb == null || rgb.length < 3) {
+                return false;
             }
-            return false;
+            if (mDTMService == null) {
+                mDTMService = LocalServices.getService(DisplayTransformManager.class);
+            }
+            if (mDTMService == null) {
+                return false;
+            }
+            boolean isNeutral = true;
+            for (int i = 0; i < 3; i++) {
+                int v = Math.max(MIN, Math.min(MAX, rgb[i]));
+                mCurColors[i] = v;
+                if (v != MAX) {
+                    isNeutral = false;
+                }
+            }
+            mDTMService.setColorMatrix(LEVEL_COLOR_MATRIX_CALIB,
+                    isNeutral ? null : rgbToMatrix(mCurColors));
+            return true;
         }
-
     }
 
     private LineageHardwareInterface getImpl(Context context) {
@@ -192,12 +225,18 @@ public class LineageHardwareService extends LineageSystemService {
     @Override
     public void onBootPhase(int phase) {
         if (phase == PHASE_BOOT_COMPLETED) {
-            restorePersistedTouchFeatures();
-            new TouchscreenGestureKeyHandler(mContext).start();
+            restorePersistedHardwareFeatures();
+            mGestureKeyHandler = new TouchscreenGestureKeyHandler(mContext);
+            mGestureKeyHandler.start();
+            try {
+                ActivityManager.getService().registerUserSwitchObserver(mUserSwitchObserver, TAG);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Unable to register user switch observer", e);
+            }
         }
     }
 
-    private void restorePersistedTouchFeatures() {
+    private void restorePersistedHardwareFeatures() {
         try {
             final LineageHardwareManager hw = LineageHardwareManager.getInstance(mContext);
             restoreBooleanFeature(hw, LineageHardwareManager.FEATURE_HIGH_TOUCH_POLLING_RATE,
@@ -210,10 +249,13 @@ public class LineageHardwareService extends LineageSystemService {
                     LineageSettings.System.FORCE_SHOW_NAVBAR);
             restoreBooleanFeature(hw, LineageHardwareManager.FEATURE_KEY_SWAP,
                     LineageSettings.System.SWAP_CAPACITIVE_KEYS);
+            restoreBooleanFeature(hw, LineageHardwareManager.FEATURE_READING_ENHANCEMENT,
+                    LineageSettings.System.DISPLAY_READING_MODE);
             if (hw.isSupported(LineageHardwareManager.FEATURE_TOUCHSCREEN_GESTURES)) {
                 final TouchscreenGesture[] gestures = hw.getTouchscreenGestures();
                 if (gestures != null) {
                     for (TouchscreenGesture gesture : gestures) {
+                        if (gesture == null) continue;
                         String saved = LosHalShimSettingsStore.getString(
                                 LineageSettings.System.TOUCHSCREEN_GESTURE_PREFIX + gesture.id,
                                 UserHandle.USER_CURRENT);
@@ -224,7 +266,7 @@ public class LineageHardwareService extends LineageSystemService {
                 }
             }
         } catch (Throwable t) {
-            Log.w(TAG, "Failed restoring persisted touch HAL states", t);
+            Log.w(TAG, "Failed restoring persisted hardware HAL states", t);
         }
     }
 
@@ -232,7 +274,10 @@ public class LineageHardwareService extends LineageSystemService {
         if (!hw.isSupported(feature)) return;
         String saved = LosHalShimSettingsStore.getString(key, UserHandle.USER_CURRENT);
         if (saved != null) {
-            hw.set(feature, "1".equals(saved));
+            boolean enabled = "1".equals(saved);
+            if (hw.get(feature) != enabled) {
+                hw.set(feature, enabled);
+            }
         }
     }
 
@@ -244,7 +289,7 @@ public class LineageHardwareService extends LineageSystemService {
     private final IBinder mService = new ILineageHardwareService.Stub() {
 
         private boolean isSupported(int feature) {
-            return (getSupportedFeatures() & feature) == feature;
+            return (mLineageHwImpl.getSupportedFeatures() & feature) == feature;
         }
 
         @Override
@@ -300,7 +345,7 @@ public class LineageHardwareService extends LineageSystemService {
                 Log.e(TAG, "Display color calibration is not supported");
                 return false;
             }
-            if (rgb.length < 3) {
+            if (rgb == null || rgb.length < 3) {
                 Log.e(TAG, "Invalid color calibration");
                 return false;
             }
@@ -318,6 +363,17 @@ public class LineageHardwareService extends LineageSystemService {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             return LosHalShimSettingsStore.putString(key, value, userId);
         }
-    };
 
+        @Override
+        protected void dump(FileDescriptor fd, PrintWriter pw, String[] args) {
+            mContext.enforceCallingOrSelfPermission(Manifest.permission.DUMP, TAG);
+            pw.println("LosHalShim Hardware service status:");
+            pw.println("  Legacy supported features: 0x"
+                    + Integer.toHexString(mLineageHwImpl.getSupportedFeatures()));
+            pw.println("  Reading enhancement: "
+                    + mLineageHwImpl.get(LineageHardwareManager.FEATURE_READING_ENHANCEMENT));
+            pw.println("  Display color calibration: "
+                    + Arrays.toString(mLineageHwImpl.getDisplayColorCalibration()));
+        }
+    };
 }

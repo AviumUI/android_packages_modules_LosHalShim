@@ -1,25 +1,23 @@
 /*
  * SPDX-FileCopyrightText: The LineageOS Project
+ * SPDX-FileCopyrightText: 2026 The AviumUI Project
  * SPDX-License-Identifier: Apache-2.0
  */
 
 package org.avium.server.loshalshim.health;
 
-import android.content.res.Resources;
-import android.content.ContentResolver;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.RemoteException;
-import android.os.ServiceManager;
 import android.util.Log;
 
 import com.android.internal.util.ArrayUtils;
 
-import org.avium.loshalshim.providers.LineageSettings;
-
-import org.avium.server.loshalshim.health.LineageHealthFeature;
 import org.avium.loshalshim.internal.hal.LosHalShimResources;
+import org.avium.loshalshim.providers.LineageSettings;
+import org.avium.server.loshalshim.common.LosHalShimUiController;
+import org.avium.server.loshalshim.common.VendorInterfaceManager;
 
 import vendor.lineage.health.FastChargeMode;
 import vendor.lineage.health.IFastCharge;
@@ -27,53 +25,67 @@ import vendor.lineage.health.IFastCharge;
 import java.io.PrintWriter;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-import java.util.ArrayList;
-import java.util.List;
 
 public class FastChargeController extends LineageHealthFeature {
     private final int[] mChargingSpeedValues;
-    private final ContentResolver mContentResolver;
-    private final IFastCharge mFastCharge;
+    private final VendorInterfaceManager<IFastCharge> mHalManager;
+    private volatile boolean mStarted = false;
 
-    // Settings uris
     private final Uri MODE_URI = LineageSettings.System.getUriFor(
             LineageSettings.System.FAST_CHARGE_MODE);
 
     public FastChargeController(Context context, Handler handler) {
         super(context, handler);
 
-        mContentResolver = mContext.getContentResolver();
-        mFastCharge = IFastCharge.Stub.asInterface(
-                ServiceManager.waitForDeclaredService(
-                        IFastCharge.DESCRIPTOR + "/default"));
-
         mChargingSpeedValues = Stream.of(LosHalShimResources.getStringArray(
                 mContext, "charging_speed_values", new String[]{"1", "2", "4"}))
                 .mapToInt(Integer::parseInt)
                 .toArray();
 
-        if (mFastCharge == null) {
-            Log.i(TAG, "Lineage Health HAL not found");
-            return;
+        mHalManager = new VendorInterfaceManager<>(
+                IFastCharge.DESCRIPTOR + "/default",
+                IFastCharge.Stub.class,
+                hal -> {
+                    if (mStarted) {
+                        mHandler.post(() -> {
+                            handleSettingChange();
+                            LosHalShimUiController.syncAll(mContext);
+                        });
+                    }
+                },
+                () -> Log.w(TAG, "vendor.lineage.health.IFastCharge died"));
+
+        if (mHalManager.isDeclared()) {
+            mHalManager.start();
+        } else {
+            Log.i(TAG, "Lineage Health IFastCharge HAL not declared");
         }
+    }
+
+    public boolean isDeclared() {
+        return mHalManager.isDeclared();
     }
 
     @Override
     public boolean isSupported() {
+        IFastCharge hal = mHalManager.getInterface();
+        if (hal == null) {
+            return false;
+        }
         try {
-            return mFastCharge != null && mFastCharge.getSupportedFastChargeModes() > 0;
+            return hal.getSupportedFastChargeModes() > 0;
         } catch (RemoteException | RuntimeException e) {
             return false;
         }
     }
 
     public int[] getSupportedFastChargeModes() {
-        if (mFastCharge == null) {
+        IFastCharge hal = mHalManager.getInterface();
+        if (hal == null) {
             return new int[0];
         }
         try {
-            long supportedFastChargeModes = mFastCharge.getSupportedFastChargeModes();
-
+            long supportedFastChargeModes = hal.getSupportedFastChargeModes();
             return IntStream.of(mChargingSpeedValues)
                     .filter(mode -> (supportedFastChargeModes & mode) != 0)
                     .toArray();
@@ -89,9 +101,7 @@ public class FastChargeController extends LineageHealthFeature {
         }
         int defaultMode = supportedFastChargeModes[supportedFastChargeModes.length - 1];
 
-        int mode = LineageSettings.System.getInt(mContentResolver,
-                LineageSettings.System.FAST_CHARGE_MODE,
-                defaultMode);
+        int mode = getInt(LineageSettings.System.FAST_CHARGE_MODE, defaultMode);
         if (mode != defaultMode && !ArrayUtils.contains(supportedFastChargeModes, mode)) {
             return defaultMode;
         }
@@ -100,26 +110,36 @@ public class FastChargeController extends LineageHealthFeature {
     }
 
     public boolean setFastChargeMode(int mode) {
+        int[] supported = getSupportedFastChargeModes();
+        if (supported.length == 0 || !ArrayUtils.contains(supported, mode)) {
+            return false;
+        }
         putInt(LineageSettings.System.FAST_CHARGE_MODE, mode);
         return true;
     }
 
     @Override
     public void onStart() {
-        if (mFastCharge == null) {
+        mStarted = true;
+        if (!mHalManager.isDeclared()) {
             return;
         }
 
-        // Register setting observer
         registerSettings(MODE_URI);
-
-        handleSettingChange();
+        if (isSupported()) {
+            handleSettingChange();
+        }
     }
 
     private void handleSettingChange() {
+        IFastCharge hal = mHalManager.getInterface();
+        if (hal == null || !isSupported()) {
+            return;
+        }
         try {
-            mFastCharge.setFastChargeMode(getFastChargeMode());
+            hal.setFastChargeMode(getFastChargeMode());
         } catch (Exception e) {
+            Log.w(TAG, "Failed setting fast charge mode", e);
         }
     }
 
@@ -132,6 +152,9 @@ public class FastChargeController extends LineageHealthFeature {
     public void dump(PrintWriter pw) {
         pw.println();
         pw.println("FastChargeController Configuration:");
+        pw.println("  HAL declared: " + mHalManager.isDeclared());
+        pw.println("  HAL available: " + mHalManager.isAvailable());
+        pw.println("  Supported: " + isSupported());
         pw.println("  Mode: " + getFastChargeMode());
         pw.println();
     }

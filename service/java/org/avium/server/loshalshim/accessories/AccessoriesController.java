@@ -157,6 +157,9 @@ public class AccessoriesController extends LineageAccessoriesFeature {
     }
 
     public void registerCallback(IAccessoriesCallback callback) {
+        if (callback == null) {
+            return;
+        }
         mCallbacks.registerCallback(callback);
 
         // Pass to the callback the current accessories
@@ -189,7 +192,7 @@ public class AccessoriesController extends LineageAccessoriesFeature {
                     return;
                 }
 
-                accessory = Accessory.from(accessoryInterface,
+                accessory = Accessory.from(mContext, accessoryInterface,
                         (updated, info) -> mHandler.post(
                                 () -> onAccessoryInfoUpdated(accessoryId, updated, info)),
                         requested -> mHandler.post(
@@ -241,6 +244,7 @@ public class AccessoriesController extends LineageAccessoriesFeature {
                     callback.onAccessoryRemoved(accessory.asInterface()));
 
             mIdToAccessories.remove(accessoryId);
+            accessory.kill();
 
             mHandler.post(() -> {
                 mBluetoothPairer.onAccessoryRemoved(accessoryId);
@@ -257,6 +261,7 @@ public class AccessoriesController extends LineageAccessoriesFeature {
             for (Accessory accessory : mIdToAccessories.values()) {
                 mCallbacks.forEachCallback(callback ->
                         callback.onAccessoryRemoved(accessory.asInterface()));
+                accessory.kill();
             }
 
             mIdToAccessories.clear();

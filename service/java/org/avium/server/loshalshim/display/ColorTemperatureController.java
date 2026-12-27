@@ -122,8 +122,11 @@ public class ColorTemperatureController extends LiveDisplayFeature {
 
     @Override
     protected void onScreenStateChanged() {
-        if (mAnimator != null && mAnimator.isRunning() && !isScreenOn()) {
-            mAnimator.cancel();
+        if (!isScreenOn()) {
+            mHandler.removeCallbacks(mTransitionRunnable);
+            if (mAnimator != null && mAnimator.isRunning()) {
+                mAnimator.cancel();
+            }
         } else {
             updateColorTemperature();
         }
@@ -187,6 +190,7 @@ public class ColorTemperatureController extends LiveDisplayFeature {
 
         setDisplayTemperature(temperature);
 
+        mHandler.removeCallbacks(mTransitionRunnable);
         if (isTransitioning()) {
             // fire again in 30 seconds
             mHandler.postDelayed(mTransitionRunnable, DateUtils.MINUTE_IN_MILLIS / 2);

@@ -45,33 +45,36 @@ public abstract class LineageBaseFeature {
     }
 
     protected final boolean getBoolean(String setting, boolean defaultValue) {
-        return LineageSettings.System.getIntForUser(mContext.getContentResolver(),
-                setting, (defaultValue ? 1 : 0), UserHandle.USER_CURRENT) == 1;
+        return getInt(setting, defaultValue ? 1 : 0) == 1;
     }
 
     protected final void putBoolean(String setting, boolean value) {
-        LineageSettings.System.putIntForUser(mContext.getContentResolver(),
-                setting, (value ? 1 : 0), UserHandle.USER_CURRENT);
+        putInt(setting, value ? 1 : 0);
     }
 
     protected final int getInt(String setting, int defaultValue) {
-        return LineageSettings.System.getIntForUser(mContext.getContentResolver(),
-                setting, defaultValue, UserHandle.USER_CURRENT);
+        String val = LosHalShimSettingsStore.getString(setting, UserHandle.USER_CURRENT);
+        if (val == null) {
+            return defaultValue;
+        }
+        try {
+            return Integer.parseInt(val);
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
     }
 
     protected final void putInt(String setting, int value) {
-        LineageSettings.System.putIntForUser(mContext.getContentResolver(),
-                setting, value, UserHandle.USER_CURRENT);
+        LosHalShimSettingsStore.putString(setting, Integer.toString(value),
+                UserHandle.USER_CURRENT);
     }
 
     protected final String getString(String setting) {
-        return LineageSettings.System.getStringForUser(mContext.getContentResolver(),
-                setting, UserHandle.USER_CURRENT);
+        return LosHalShimSettingsStore.getString(setting, UserHandle.USER_CURRENT);
     }
 
     protected final void putString(String setting, String value) {
-        LineageSettings.System.putStringForUser(mContext.getContentResolver(),
-                setting, value, UserHandle.USER_CURRENT);
+        LosHalShimSettingsStore.putString(setting, value, UserHandle.USER_CURRENT);
     }
 
     public void onDestroy() {

@@ -8,6 +8,7 @@ package org.avium.server.loshalshim.common;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.os.Binder;
 import android.util.Log;
 
 import org.avium.loshalshim.accessories.AccessoriesInterface;
@@ -84,15 +85,20 @@ public final class LosHalShimUiController {
     }
 
     private static void setEnabled(Context context, String className, boolean enabled) {
+        final long token = Binder.clearCallingIdentity();
         try {
             PackageManager pm = context.getPackageManager();
             ComponentName cn = new ComponentName(UI_PACKAGE, className);
             int state = enabled
                     ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                     : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-            pm.setComponentEnabledSetting(cn, state, PackageManager.DONT_KILL_APP);
+            if (pm.getComponentEnabledSetting(cn) != state) {
+                pm.setComponentEnabledSetting(cn, state, PackageManager.DONT_KILL_APP);
+            }
         } catch (Throwable t) {
             Log.w(TAG, "Failed setting component state for " + className, t);
+        } finally {
+            Binder.restoreCallingIdentity(token);
         }
     }
 }

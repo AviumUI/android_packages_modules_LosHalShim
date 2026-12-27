@@ -9,15 +9,16 @@ import android.Manifest;
 import android.content.Context;
 import android.os.IBinder;
 import android.os.RemoteException;
+import android.os.UserHandle;
 import android.util.Log;
 
 import org.avium.loshalshim.app.LineageContextConstants;
 import org.avium.loshalshim.internal.hal.LosHalShimResources;
-import android.os.UserHandle;
 import org.avium.loshalshim.powershare.IPowerShareService;
 import org.avium.loshalshim.providers.LineageSettings;
-import org.avium.server.loshalshim.common.LosHalShimSettingsStore;
 import org.avium.server.loshalshim.LineageSystemService;
+import org.avium.server.loshalshim.common.LosHalShimSettingsStore;
+import org.avium.server.loshalshim.common.LosHalShimUiController;
 import org.avium.server.loshalshim.common.VendorInterfaceManager;
 
 import vendor.lineage.powershare.IPowerShare;
@@ -33,6 +34,7 @@ public class PowerShareService extends LineageSystemService {
 
     private final Context mContext;
     private final VendorInterfaceManager<IPowerShare> mHalManager;
+    private volatile boolean mBootCompleted = false;
 
     private final IBinder mService = new IPowerShareService.Stub() {
         @Override
@@ -90,8 +92,9 @@ public class PowerShareService extends LineageSystemService {
                     org.avium.loshalshim.Manifest.permission.HARDWARE_ABSTRACTION_ACCESS, TAG);
             IPowerShare hal = mHalManager.getInterface();
             if (hal == null) return 0;
+            int clamped = Math.max(0, Math.min(100, minBattery));
             try {
-                hal.setMinBattery(minBattery);
+                hal.setMinBattery(clamped);
                 int applied = hal.getMinBattery();
                 LosHalShimSettingsStore.putString(
                         LineageSettings.System.POWERSHARE_MIN_BATTERY,
@@ -109,9 +112,14 @@ public class PowerShareService extends LineageSystemService {
             pw.println("LosHalShim PowerShare service status:");
             pw.println("  HAL declared: " + mHalManager.isDeclared());
             pw.println("  HAL available: " + mHalManager.isAvailable());
-            if (mHalManager.isAvailable()) {
-                pw.println("  Enabled: " + isEnabled());
-                pw.println("  MinBattery: " + getMinBattery());
+            IPowerShare hal = mHalManager.getInterface();
+            if (hal != null) {
+                try {
+                    pw.println("  Enabled: " + hal.isEnabled());
+                    pw.println("  MinBattery: " + hal.getMinBattery());
+                } catch (RemoteException | RuntimeException e) {
+                    pw.println("  HAL query error: " + e.getMessage());
+                }
             }
         }
     };
@@ -122,8 +130,27 @@ public class PowerShareService extends LineageSystemService {
         mHalManager = new VendorInterfaceManager<>(
                 IPowerShare.DESCRIPTOR + "/default",
                 IPowerShare.Stub.class,
-                hal -> Log.i(TAG, "Bound to vendor.lineage.powershare.IPowerShare"),
+                hal -> {
+                    Log.i(TAG, "Bound to vendor.lineage.powershare.IPowerShare");
+                    restoreMinBattery(hal);
+                    if (mBootCompleted) {
+                        LosHalShimUiController.syncAll(mContext);
+                    }
+                },
                 () -> Log.w(TAG, "vendor.lineage.powershare.IPowerShare died"));
+    }
+
+    private void restoreMinBattery(IPowerShare hal) {
+        if (hal == null) return;
+        String saved = LosHalShimSettingsStore.getString(
+                LineageSettings.System.POWERSHARE_MIN_BATTERY, UserHandle.USER_CURRENT);
+        if (saved != null) {
+            try {
+                hal.setMinBattery(Integer.parseInt(saved));
+            } catch (Exception e) {
+                Log.w(TAG, "Failed restoring PowerShare minBattery", e);
+            }
+        }
     }
 
     @Override
@@ -143,16 +170,9 @@ public class PowerShareService extends LineageSystemService {
 
     @Override
     public void onBootPhase(int phase) {
-        if (phase == PHASE_BOOT_COMPLETED && mHalManager.isAvailable()) {
-            String saved = LosHalShimSettingsStore.getString(
-                    LineageSettings.System.POWERSHARE_MIN_BATTERY, UserHandle.USER_CURRENT);
-            if (saved != null) {
-                try {
-                    mHalManager.getInterface().setMinBattery(Integer.parseInt(saved));
-                } catch (Exception e) {
-                    Log.w(TAG, "Failed restoring PowerShare minBattery", e);
-                }
-            }
+        if (phase == PHASE_BOOT_COMPLETED) {
+            mBootCompleted = true;
+            restoreMinBattery(mHalManager.getInterface());
         }
     }
 }

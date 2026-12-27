@@ -205,7 +205,11 @@ public class AccessoryDataLink implements Dumpable {
             return false;
         }
 
-        for (UsbDevice device : usbManager.getDeviceList().values()) {
+        java.util.HashMap<String, UsbDevice> devices = usbManager.getDeviceList();
+        if (devices == null) {
+            return false;
+        }
+        for (UsbDevice device : devices.values()) {
             if (id.equalsIgnoreCase(toUsbId(device))) {
                 return true;
             }

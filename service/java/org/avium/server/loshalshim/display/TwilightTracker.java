@@ -17,6 +17,7 @@ import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
 import android.os.SystemClock;
 import android.text.format.DateUtils;
@@ -54,12 +55,16 @@ public final class TwilightTracker {
     private final Context mContext;
 
     public TwilightTracker(Context context) {
+        this(context, Looper.myLooper() != null ? Looper.myLooper() : Looper.getMainLooper());
+    }
+
+    public TwilightTracker(Context context, Looper looper) {
         mContext = context;
         mAlarmManager = (AlarmManager) mContext.getSystemService(Context.ALARM_SERVICE);
         final Context contextTag = mContext.createAttributionContext("twilight");
         mLocationManager = (LocationManager) contextTag.getSystemService(
                 Context.LOCATION_SERVICE);
-        mLocationHandler = new LocationHandler();
+        mLocationHandler = new LocationHandler(looper);
 
         IntentFilter sysFilter = new IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED);
         sysFilter.addAction(Intent.ACTION_TIME_CHANGED);
@@ -142,6 +147,9 @@ public final class TwilightTracker {
     }
 
     private final class LocationHandler extends Handler {
+        LocationHandler(Looper looper) {
+            super(looper);
+        }
         private static final int MSG_ENABLE_LOCATION_UPDATES = 1;
         private static final int MSG_GET_NEW_LOCATION_UPDATE = 2;
         private static final int MSG_PROCESS_NEW_LOCATION = 3;
@@ -288,10 +296,16 @@ public final class TwilightTracker {
         }
 
         private Location getLastKnownLocation() {
+            if (mLocationManager == null) return null;
             List<String> providers = mLocationManager.getAllProviders();
             Location bestLocation = null;
             for (String provider : providers) {
-                Location lastKnownLocation = mLocationManager.getLastKnownLocation(provider);
+                Location lastKnownLocation;
+                try {
+                    lastKnownLocation = mLocationManager.getLastKnownLocation(provider);
+                } catch (SecurityException | IllegalArgumentException e) {
+                    continue;
+                }
                 if (lastKnownLocation != null) {
                     if (bestLocation == null ||
                             bestLocation.getElapsedRealtimeNanos() <
