@@ -40,7 +40,7 @@ public class LiveDisplayTileService extends TileService {
         try {
             LiveDisplayManager ld = LiveDisplayManager.getInstance(this);
             List<Integer> modes = getSupportedModes(ld.getConfig());
-            if (!modes.isEmpty()) {
+            if (modes.size() > 1) {
                 int idx = modes.indexOf(ld.getMode());
                 ld.setMode(modes.get((idx + 1) % modes.size()));
             }
@@ -70,7 +70,7 @@ public class LiveDisplayTileService extends TileService {
         try {
             LiveDisplayManager ld = LiveDisplayManager.getInstance(this);
             LiveDisplayConfig cfg = ld.getConfig();
-            if (cfg == null || !cfg.isAvailable() || !cfg.hasFeature(LiveDisplayManager.MODE_AUTO)) {
+            if (cfg == null || !cfg.isAvailable() || getSupportedModes(cfg).size() <= 1) {
                 tile.setState(Tile.STATE_UNAVAILABLE);
             } else {
                 int mode = ld.getMode();

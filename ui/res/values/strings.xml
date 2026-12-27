@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The AviumUI Project
+  SPDX-License-Identifier: Apache-2.0
+-->
 <resources>
     <string name="los_app_label">Hardware Settings</string>
 
     <!-- LiveDisplay & Touch Display -->
-    <string name="los_livedisplay_title">LiveDisplay &amp; Display</string>
+    <string name="los_livedisplay_title">LiveDisplay</string>
+    <string name="los_livedisplay_display_category">Display</string>
+    <string name="los_livedisplay_enhancements_category">Display enhancements</string>
     <string name="los_livedisplay_mode_title">Display mode</string>
     <string name="los_livedisplay_mode_off">Off</string>
     <string name="los_livedisplay_mode_auto">Automatic</string>
@@ -15,7 +21,7 @@
     <string name="los_livedisplay_auto_outdoor_title">Automatic outdoor mode</string>
     <string name="los_livedisplay_auto_outdoor_summary">Increase brightness and saturation in bright sunlight</string>
     <string name="los_livedisplay_reading_mode_title">Reading mode</string>
-    <string name="los_livedisplay_reading_mode_summary">Grayscale mode for long-term reading</string>
+    <string name="los_livedisplay_reading_mode_summary">Grayscale display for long-term reading</string>
     <string name="los_livedisplay_anti_flicker_title">Anti-flicker</string>
     <string name="los_livedisplay_anti_flicker_summary">Reduce screen flickering in low-light conditions</string>
     <string name="los_livedisplay_cabc_title">Adaptive backlight</string>
@@ -23,7 +29,7 @@
     <string name="los_livedisplay_color_enhance_title">Color enhancement</string>
     <string name="los_livedisplay_color_enhance_summary">Dynamically optimize display color</string>
     <string name="los_livedisplay_auto_contrast_title">Auto contrast</string>
-    <string name="los_livedisplay_auto_contrast_summary">Automatically optimize contrast</string>
+    <string name="los_livedisplay_auto_contrast_summary">Automatically optimize screen contrast</string>
     <string name="los_livedisplay_color_profile_title">Color profile</string>
     <string name="los_livedisplay_color_calib_category">Color calibration</string>
     <string name="los_livedisplay_color_red">Red</string>
@@ -34,7 +40,9 @@
     <string name="los_livedisplay_adj_saturation">Saturation</string>
     <string name="los_livedisplay_adj_intensity">Intensity</string>
     <string name="los_livedisplay_adj_contrast">Contrast</string>
-    <string name="los_livedisplay_reset_title">Reset adjustments</string>
+    <string name="los_livedisplay_reset_title">Reset to defaults</string>
+    <string name="los_livedisplay_reset_summary">Restore default calibration values</string>
+    <string name="los_livedisplay_footer">LiveDisplay optimizes your screen based on time of day and ambient lighting to improve readability and reduce eye strain.</string>
 
     <!-- Touch & Hardware Keys -->
     <string name="los_touch_category">Touchscreen</string>
@@ -52,8 +60,11 @@
 
     <!-- Touchscreen Gestures -->
     <string name="los_touch_gestures_title">Touchscreen gestures</string>
+    <string name="los_touch_gestures_category">Off-screen gestures</string>
     <string name="los_touch_gestures_haptic_title">Haptic feedback</string>
     <string name="los_touch_gestures_haptic_summary">Vibrate when a touchscreen gesture is recognized</string>
+    <string name="los_touch_gesture_fallback">Gesture %1$d</string>
+    <string name="los_touch_gestures_footer">Draw gestures on the screen while the display is off to quickly trigger actions. Enabling off-screen gestures may slightly increase standby power usage.</string>
     <string name="los_gesture_action_none">No action</string>
     <string name="los_gesture_action_flashlight">Toggle flashlight</string>
     <string name="los_gesture_action_camera">Open camera</string>
@@ -67,11 +78,12 @@
     <string name="los_gesture_action_vol_down">Volume down</string>
     <string name="los_gesture_action_vol_up">Volume up</string>
     <string name="los_gesture_action_ambient">Ambient display</string>
-    <string name="los_gesture_action_wake">Wake up device</string>
+    <string name="los_gesture_action_wake">Wake device</string>
 
     <!-- Charging Control & Fast Charge -->
     <string name="los_charging_control_title">Charging control</string>
-    <string name="los_charging_control_enable_title">Enable charging control</string>
+    <string name="los_charging_control_enable_title">Use charging control</string>
+    <string name="los_charging_control_category">Charging schedule &amp; limit</string>
     <string name="los_charging_control_mode_title">Charging mode</string>
     <string name="los_charging_control_mode_auto">Automatic</string>
     <string name="los_charging_control_mode_custom">Custom schedule</string>
@@ -79,23 +91,46 @@
     <string name="los_charging_control_start_time_title">Start time</string>
     <string name="los_charging_control_target_time_title">Target time to full</string>
     <string name="los_charging_control_limit_title">Charging limit</string>
+    <string name="los_charging_control_reset_title">Reset to defaults</string>
+    <string name="los_charging_control_reset_summary">Restore default charging control schedule and limit</string>
+    <string name="los_fast_charge_category">Fast charging</string>
     <string name="los_fast_charge_title">Charging speed</string>
     <string name="los_fast_charge_normal">Normal</string>
     <string name="los_fast_charge_fast">Fast charging</string>
     <string name="los_fast_charge_super_fast">Super fast charging</string>
+    <string name="los_charging_control_footer">Charging control helps extend battery lifespan by delaying a full charge until you need your phone or capping the maximum charge level.</string>
 
     <!-- PowerShare -->
     <string name="los_powershare_title">Wireless PowerShare</string>
-    <string name="los_powershare_enable_title">Enable Wireless PowerShare</string>
+    <string name="los_powershare_enable_title">Use Wireless PowerShare</string>
     <string name="los_powershare_min_battery_title">Minimum battery level</string>
+    <string name="los_powershare_footer">Share battery power wirelessly by placing a Qi-compatible device on the back of your phone. Wireless PowerShare pauses automatically if your battery drops below the minimum level.</string>
 
     <!-- Accessories -->
     <string name="los_accessories_title">Hardware accessories</string>
+    <string name="los_accessories_connected_category">Connected accessories</string>
     <string name="los_accessories_empty">No connected accessories</string>
+    <string name="los_accessories_empty_summary">Attach a supported keyboard or active stylus to view its status and manage settings here</string>
+    <string name="los_accessory_type_keyboard">Keyboard</string>
+    <string name="los_accessory_type_active_pen">Active stylus</string>
+    <string name="los_accessory_status_disconnected">Disconnected</string>
+    <string name="los_accessory_status_disabled">Disabled</string>
+    <string name="los_accessory_status_enabled">Connected</string>
+    <string name="los_accessory_battery_charging">%1$d%% (Charging)</string>
+    <string name="los_accessory_battery_level">%1$d%%</string>
+    <string name="los_accessory_firmware">Firmware %1$s</string>
+    <string name="los_accessory_link_ble">Bluetooth LE</string>
+    <string name="los_accessory_link_usb">USB</string>
+    <string name="los_accessory_pairing_in_progress">Pairing via Bluetooth…</string>
+    <string name="los_accessory_pairing_failed_title">Pairing failed</string>
+    <string name="los_accessory_pairing_failed_summary">Tap to retry Bluetooth pairing</string>
+    <string name="los_accessory_pairing_bt_disabled">Turn on Bluetooth to complete pairing</string>
+    <string name="los_accessories_footer">Status, battery level, firmware version, and pairing state update automatically while supported hardware accessories are connected.</string>
+
     <!-- QS Tiles -->
     <string name="qs_los_reading_mode_label">Reading mode</string>
     <string name="qs_los_anti_flicker_label">Anti-flicker</string>
     <string name="qs_los_livedisplay_label">LiveDisplay</string>
     <string name="qs_los_powershare_label">PowerShare</string>
-    <string name="qs_los_touch_polling_label">High touch rate</string>
+    <string name="qs_los_touch_polling_label">High touch polling</string>
 </resources>

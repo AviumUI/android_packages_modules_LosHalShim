@@ -1,24 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The AviumUI Project
+  SPDX-License-Identifier: Apache-2.0
+-->
 <resources>
     <string name="los_app_label">硬件设置</string>
 
-    <string name="los_livedisplay_title">LiveDisplay 与显示</string>
+    <!-- LiveDisplay & Touch Display -->
+    <string name="los_livedisplay_title">LiveDisplay</string>
+    <string name="los_livedisplay_display_category">显示</string>
+    <string name="los_livedisplay_enhancements_category">显示增强</string>
     <string name="los_livedisplay_mode_title">显示模式</string>
     <string name="los_livedisplay_mode_off">关闭</string>
     <string name="los_livedisplay_mode_auto">自动</string>
-    <string name="los_livedisplay_mode_day">白天</string>
+    <string name="los_livedisplay_mode_day">日间</string>
     <string name="los_livedisplay_mode_night">夜间</string>
     <string name="los_livedisplay_mode_outdoor">户外</string>
-    <string name="los_livedisplay_day_temp_title">白天色温</string>
+    <string name="los_livedisplay_day_temp_title">日间色温</string>
     <string name="los_livedisplay_night_temp_title">夜间色温</string>
     <string name="los_livedisplay_auto_outdoor_title">自动户外模式</string>
-    <string name="los_livedisplay_auto_outdoor_summary">强光下自动提升亮度与饱和度</string>
+    <string name="los_livedisplay_auto_outdoor_summary">在强光环境下自动提升亮度与饱和度</string>
     <string name="los_livedisplay_reading_mode_title">阅读模式</string>
-    <string name="los_livedisplay_reading_mode_summary">适合长时间阅读的灰度模式</string>
+    <string name="los_livedisplay_reading_mode_summary">开启灰度显示以适合长时间阅读</string>
     <string name="los_livedisplay_anti_flicker_title">防频闪</string>
-    <string name="los_livedisplay_anti_flicker_summary">在低亮度下减少屏幕频闪</string>
+    <string name="los_livedisplay_anti_flicker_summary">在低亮度环境下减少屏幕闪烁</string>
     <string name="los_livedisplay_cabc_title">自适应背光</string>
-    <string name="los_livedisplay_cabc_summary">动态调节背光以节省电量</string>
+    <string name="los_livedisplay_cabc_summary">根据画面内容动态调节背光以节省电量</string>
     <string name="los_livedisplay_color_enhance_title">色彩增强</string>
     <string name="los_livedisplay_color_enhance_summary">动态优化屏幕色彩表现</string>
     <string name="los_livedisplay_auto_contrast_title">自动对比度</string>
@@ -33,8 +40,11 @@
     <string name="los_livedisplay_adj_saturation">饱和度</string>
     <string name="los_livedisplay_adj_intensity">强度</string>
     <string name="los_livedisplay_adj_contrast">对比度</string>
-    <string name="los_livedisplay_reset_title">重置调节</string>
+    <string name="los_livedisplay_reset_title">重置为默认值</string>
+    <string name="los_livedisplay_reset_summary">恢复默认色彩与画面调节参数</string>
+    <string name="los_livedisplay_footer">LiveDisplay 会根据时间与环境光自动优化屏幕色温和显示效果，提升可读性并减轻用眼疲劳。</string>
 
+    <!-- Touch & Hardware Keys -->
     <string name="los_touch_category">触控增强</string>
     <string name="los_touch_polling_title">高触控采样率</string>
     <string name="los_touch_polling_summary">提高触摸屏采样率以获得更快响应</string>
@@ -48,9 +58,13 @@
     <string name="los_key_swapper_title">互换实体导航键</string>
     <string name="los_key_swapper_summary">交换返回键与多任务键位置</string>
 
+    <!-- Touchscreen Gestures -->
     <string name="los_touch_gestures_title">黑屏手势与按键</string>
+    <string name="los_touch_gestures_category">黑屏手势</string>
     <string name="los_touch_gestures_haptic_title">触感反馈</string>
     <string name="los_touch_gestures_haptic_summary">识别到黑屏手势时震动提示</string>
+    <string name="los_touch_gesture_fallback">手势 %1$d</string>
+    <string name="los_touch_gestures_footer">息屏状态下在屏幕上绘制手势即可快速执行对应操作。启用黑屏手势可能会略微增加待机耗电。</string>
     <string name="los_gesture_action_none">无操作</string>
     <string name="los_gesture_action_flashlight">开关手电筒</string>
     <string name="los_gesture_action_camera">打开相机</string>
@@ -66,8 +80,10 @@
     <string name="los_gesture_action_ambient">息屏显示</string>
     <string name="los_gesture_action_wake">唤醒屏幕</string>
 
+    <!-- Charging Control & Fast Charge -->
     <string name="los_charging_control_title">充电控制与快充</string>
-    <string name="los_charging_control_enable_title">启用充电控制</string>
+    <string name="los_charging_control_enable_title">使用充电控制</string>
+    <string name="los_charging_control_category">充电计划与上限</string>
     <string name="los_charging_control_mode_title">充电模式</string>
     <string name="los_charging_control_mode_auto">自动</string>
     <string name="los_charging_control_mode_custom">自定义时间表</string>
@@ -75,17 +91,43 @@
     <string name="los_charging_control_start_time_title">开始时间</string>
     <string name="los_charging_control_target_time_title">目标充满时间</string>
     <string name="los_charging_control_limit_title">充电上限</string>
+    <string name="los_charging_control_reset_title">重置为默认值</string>
+    <string name="los_charging_control_reset_summary">恢复默认充电控制计划与上限</string>
+    <string name="los_fast_charge_category">快速充电</string>
     <string name="los_fast_charge_title">充电速度</string>
     <string name="los_fast_charge_normal">普通</string>
     <string name="los_fast_charge_fast">快速充电</string>
     <string name="los_fast_charge_super_fast">超级快充</string>
+    <string name="los_charging_control_footer">充电控制通过延缓充满时机或限制最高充电电量，有助于延缓电池老化并延长电池使用寿命。</string>
 
+    <!-- PowerShare -->
     <string name="los_powershare_title">无线反向充电</string>
-    <string name="los_powershare_enable_title">开启无线反向充电</string>
+    <string name="los_powershare_enable_title">使用无线反向充电</string>
     <string name="los_powershare_min_battery_title">最低电量阈值</string>
+    <string name="los_powershare_footer">将支持 Qi 标准的设备放在手机背面即可为其无线充电。当本机电量低于设定的最低阈值时，无线反向充电将自动停止。</string>
 
+    <!-- Accessories -->
     <string name="los_accessories_title">硬件配件</string>
+    <string name="los_accessories_connected_category">已连接的配件</string>
     <string name="los_accessories_empty">暂无已连接配件</string>
+    <string name="los_accessories_empty_summary">连接支持的实体键盘或主动式手写笔后，可在此查看状态与管理设置</string>
+    <string name="los_accessory_type_keyboard">键盘</string>
+    <string name="los_accessory_type_active_pen">主动式手写笔</string>
+    <string name="los_accessory_status_disconnected">未连接</string>
+    <string name="los_accessory_status_disabled">已禁用</string>
+    <string name="los_accessory_status_enabled">已连接</string>
+    <string name="los_accessory_battery_charging">%1$d%%（充电中）</string>
+    <string name="los_accessory_battery_level">%1$d%%</string>
+    <string name="los_accessory_firmware">固件 %1$s</string>
+    <string name="los_accessory_link_ble">低功耗蓝牙</string>
+    <string name="los_accessory_link_usb">USB</string>
+    <string name="los_accessory_pairing_in_progress">正在通过蓝牙配对…</string>
+    <string name="los_accessory_pairing_failed_title">配对失败</string>
+    <string name="los_accessory_pairing_failed_summary">点按重试蓝牙配对</string>
+    <string name="los_accessory_pairing_bt_disabled">开启蓝牙以完成自动配对</string>
+    <string name="los_accessories_footer">连接受支持的硬件配件时，电量、固件版本、数据连接与配对状态将实时更新。</string>
+
+    <!-- QS Tiles -->
     <string name="qs_los_reading_mode_label">阅读模式</string>
     <string name="qs_los_anti_flicker_label">防频闪</string>
     <string name="qs_los_livedisplay_label">LiveDisplay</string>
