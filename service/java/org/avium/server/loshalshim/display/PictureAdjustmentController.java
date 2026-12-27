@@ -211,7 +211,14 @@ public class PictureAdjustmentController extends LiveDisplayFeature {
             for (String mode : byMode) {
                 String[] modePA = TextUtils.split(mode, ":");
                 if (modePA.length == 2) {
-                    ret.put(Integer.valueOf(modePA[0]), HSIC.unflattenFrom(modePA[1]));
+                    try {
+                        int id = Integer.parseInt(modePA[0]);
+                        HSIC parsed = HSIC.unflattenFrom(modePA[1]);
+                        if (parsed != null) {
+                            ret.put(id, parsed);
+                        }
+                    } catch (NumberFormatException ignored) {
+                    }
                 }
             }
         }
@@ -223,7 +230,8 @@ public class PictureAdjustmentController extends LiveDisplayFeature {
         for (int i = 0; i < modes.size(); i++) {
             int id = modes.keyAt(i);
             HSIC m = modes.get(id);
-            if (i > 0) {
+            if (m == null) continue;
+            if (sb.length() > 0) {
                 sb.append(",");
             }
             sb.append(id).append(":").append(m.flatten());

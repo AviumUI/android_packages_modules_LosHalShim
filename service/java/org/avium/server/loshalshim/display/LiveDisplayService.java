@@ -70,7 +70,7 @@ public class LiveDisplayService extends LineageSystemService {
     private final ServiceThread mHandlerThread;
 
     private DisplayManager mDisplayManager;
-    private ModeObserver mModeObserver;
+    private volatile ModeObserver mModeObserver;
     private final TwilightTracker mTwilightTracker;
 
     private boolean mAwaitingNudge = true;
@@ -78,12 +78,12 @@ public class LiveDisplayService extends LineageSystemService {
 
     private final List<LiveDisplayFeature> mFeatures = new ArrayList<LiveDisplayFeature>();
 
-    private ColorTemperatureController mCTC;
-    private DisplayHardwareController mDHC;
-    private OutdoorModeController mOMC;
-    private PictureAdjustmentController mPAC;
+    private volatile ColorTemperatureController mCTC;
+    private volatile DisplayHardwareController mDHC;
+    private volatile OutdoorModeController mOMC;
+    private volatile PictureAdjustmentController mPAC;
 
-    private LiveDisplayConfig mConfig;
+    private volatile LiveDisplayConfig mConfig;
 
     static int MODE_CHANGED = 1;
     static int DISPLAY_CHANGED = 2;
@@ -121,7 +121,7 @@ public class LiveDisplayService extends LineageSystemService {
         mHandlerThread.start();
         mHandler = new Handler(mHandlerThread.getLooper());
 
-        mTwilightTracker = new TwilightTracker(context);
+        mTwilightTracker = new TwilightTracker(context, mHandlerThread.getLooper());
     }
 
     @Override
@@ -233,8 +233,10 @@ public class LiveDisplayService extends LineageSystemService {
         @Override
         public int getMode() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            if (mConfig != null && mConfig.hasModeSupport()) {
-                return mModeObserver.getMode();
+            final LiveDisplayConfig cfg = mConfig;
+            final ModeObserver obs = mModeObserver;
+            if (cfg != null && obs != null && cfg.hasModeSupport()) {
+                return obs.getMode();
             } else {
                 return MODE_OFF;
             }
@@ -245,16 +247,19 @@ public class LiveDisplayService extends LineageSystemService {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(
                     org.avium.loshalshim.Manifest.permission.MANAGE_LIVEDISPLAY, null);
-            if (!mConfig.hasModeSupport()) {
+            final LiveDisplayConfig cfg = mConfig;
+            final ModeObserver obs = mModeObserver;
+            if (cfg == null || obs == null || !cfg.hasModeSupport()) {
                 return false;
             }
-            return mModeObserver.setMode(mode);
+            return obs.setMode(mode);
         }
 
         @Override
         public float[] getColorAdjustment() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            return mDHC.getColorAdjustment();
+            final DisplayHardwareController dhc = mDHC;
+            return dhc != null ? dhc.getColorAdjustment() : new float[] { 1.0f, 1.0f, 1.0f };
         }
 
         @Override
@@ -262,27 +267,31 @@ public class LiveDisplayService extends LineageSystemService {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(
                     org.avium.loshalshim.Manifest.permission.MANAGE_LIVEDISPLAY, null);
-            return mDHC.setColorAdjustment(adj);
+            final DisplayHardwareController dhc = mDHC;
+            return dhc != null && dhc.setColorAdjustment(adj);
         }
 
         @Override
         public boolean isAutoContrastEnabled() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            return mDHC.isAutoContrastEnabled();
+            final DisplayHardwareController dhc = mDHC;
+            return dhc != null && dhc.isAutoContrastEnabled();
         }
 
         @Override
-        public  boolean setAutoContrastEnabled(boolean enabled) {
+        public boolean setAutoContrastEnabled(boolean enabled) {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(
                     org.avium.loshalshim.Manifest.permission.MANAGE_LIVEDISPLAY, null);
-            return mDHC.setAutoContrastEnabled(enabled);
+            final DisplayHardwareController dhc = mDHC;
+            return dhc != null && dhc.setAutoContrastEnabled(enabled);
         }
 
         @Override
         public boolean isCABCEnabled() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            return mDHC.isCABCEnabled();
+            final DisplayHardwareController dhc = mDHC;
+            return dhc != null && dhc.isCABCEnabled();
         }
 
         @Override
@@ -290,13 +299,15 @@ public class LiveDisplayService extends LineageSystemService {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(
                     org.avium.loshalshim.Manifest.permission.MANAGE_LIVEDISPLAY, null);
-            return mDHC.setCABCEnabled(enabled);
+            final DisplayHardwareController dhc = mDHC;
+            return dhc != null && dhc.setCABCEnabled(enabled);
         }
 
         @Override
         public boolean isColorEnhancementEnabled() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            return mDHC.isColorEnhancementEnabled();
+            final DisplayHardwareController dhc = mDHC;
+            return dhc != null && dhc.isColorEnhancementEnabled();
         }
 
         @Override
@@ -304,13 +315,15 @@ public class LiveDisplayService extends LineageSystemService {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(
                     org.avium.loshalshim.Manifest.permission.MANAGE_LIVEDISPLAY, null);
-            return mDHC.setColorEnhancementEnabled(enabled);
+            final DisplayHardwareController dhc = mDHC;
+            return dhc != null && dhc.setColorEnhancementEnabled(enabled);
         }
 
         @Override
         public boolean isAutomaticOutdoorModeEnabled() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            return mOMC.isAutomaticOutdoorModeEnabled();
+            final OutdoorModeController omc = mOMC;
+            return omc != null && omc.isAutomaticOutdoorModeEnabled();
         }
 
         @Override
@@ -318,13 +331,15 @@ public class LiveDisplayService extends LineageSystemService {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(
                     org.avium.loshalshim.Manifest.permission.MANAGE_LIVEDISPLAY, null);
-            return mOMC.setAutomaticOutdoorModeEnabled(enabled);
+            final OutdoorModeController omc = mOMC;
+            return omc != null && omc.setAutomaticOutdoorModeEnabled(enabled);
         }
 
         @Override
         public int getDayColorTemperature() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            return mCTC.getDayColorTemperature();
+            final ColorTemperatureController ctc = mCTC;
+            return ctc != null ? ctc.getDayColorTemperature() : -1;
         }
 
         @Override
@@ -332,14 +347,17 @@ public class LiveDisplayService extends LineageSystemService {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(
                     org.avium.loshalshim.Manifest.permission.MANAGE_LIVEDISPLAY, null);
-            mCTC.setDayColorTemperature(temperature);
+            final ColorTemperatureController ctc = mCTC;
+            if (ctc == null) return false;
+            ctc.setDayColorTemperature(temperature);
             return true;
         }
 
         @Override
         public int getNightColorTemperature() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            return mCTC.getNightColorTemperature();
+            final ColorTemperatureController ctc = mCTC;
+            return ctc != null ? ctc.getNightColorTemperature() : -1;
         }
 
         @Override
@@ -347,20 +365,24 @@ public class LiveDisplayService extends LineageSystemService {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(
                     org.avium.loshalshim.Manifest.permission.MANAGE_LIVEDISPLAY, null);
-            mCTC.setNightColorTemperature(temperature);
+            final ColorTemperatureController ctc = mCTC;
+            if (ctc == null) return false;
+            ctc.setNightColorTemperature(temperature);
             return true;
         }
 
         @Override
         public int getColorTemperature() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            return mCTC.getColorTemperature();
+            final ColorTemperatureController ctc = mCTC;
+            return ctc != null ? ctc.getColorTemperature() : -1;
         }
 
         @Override
         public HSIC getPictureAdjustment() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            return mPAC.getPictureAdjustment();
+            final PictureAdjustmentController pac = mPAC;
+            return pac != null ? pac.getPictureAdjustment() : null;
         }
 
         @Override
@@ -368,24 +390,26 @@ public class LiveDisplayService extends LineageSystemService {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(
                     org.avium.loshalshim.Manifest.permission.MANAGE_LIVEDISPLAY, null);
-            return mPAC.setPictureAdjustment(hsic);
+            final PictureAdjustmentController pac = mPAC;
+            return pac != null && pac.setPictureAdjustment(hsic);
         }
 
         @Override
         public HSIC getDefaultPictureAdjustment() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            return mPAC.getDefaultPictureAdjustment();
+            final PictureAdjustmentController pac = mPAC;
+            return pac != null ? pac.getDefaultPictureAdjustment() : null;
         }
 
         @Override
         public void dump(FileDescriptor fd, PrintWriter pw, String[] args) {
-            LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(android.Manifest.permission.DUMP, TAG);
 
             pw.println();
             pw.println("LiveDisplay Service State:");
             pw.println("  mState=" + mState.toString());
-            pw.println("  mConfig=" + mConfig.toString());
+            final LiveDisplayConfig cfg = mConfig;
+            pw.println("  mConfig=" + (cfg != null ? cfg.toString() : "null"));
             pw.println("  mAwaitingNudge=" + mAwaitingNudge);
 
             for (int i = 0; i < mFeatures.size(); i++) {
@@ -403,7 +427,8 @@ public class LiveDisplayService extends LineageSystemService {
         @Override
         public boolean isAntiFlickerEnabled() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            return mDHC.isAntiFlickerEnabled();
+            final DisplayHardwareController dhc = mDHC;
+            return dhc != null && dhc.isAntiFlickerEnabled();
         }
 
         @Override
@@ -411,7 +436,8 @@ public class LiveDisplayService extends LineageSystemService {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(
                     org.avium.loshalshim.Manifest.permission.MANAGE_LIVEDISPLAY, null);
-            return mDHC.setAntiFlickerEnabled(enabled);
+            final DisplayHardwareController dhc = mDHC;
+            return dhc != null && dhc.setAntiFlickerEnabled(enabled);
         }
     };
 
@@ -522,19 +548,12 @@ public class LiveDisplayService extends LineageSystemService {
     private int getSunsetCounter() {
         // Counter used to determine when we should tell the user about this feature.
         // If it's not used after 3 sunsets, we'll show the hint once.
-        return LineageSettings.System.getIntForUser(mContext.getContentResolver(),
-                LineageSettings.System.LIVE_DISPLAY_HINTED,
-                -3,
-                UserHandle.USER_CURRENT);
+        return getInt(LineageSettings.System.LIVE_DISPLAY_HINTED, -3);
     }
 
-
     private void updateSunsetCounter(int count) {
-        LineageSettings.System.putIntForUser(mContext.getContentResolver(),
-                LineageSettings.System.LIVE_DISPLAY_HINTED,
-                count,
-                UserHandle.USER_CURRENT);
-        mAwaitingNudge = count > 0;
+        putInt(LineageSettings.System.LIVE_DISPLAY_HINTED, count);
+        mAwaitingNudge = count < 1;
     }
 
     private void stopNudgingMe() {
@@ -577,8 +596,9 @@ public class LiveDisplayService extends LineageSystemService {
                     .setClassName("org.avium.loshalshim.settings",
                             "org.avium.loshalshim.settings.LiveDisplayActivity")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            PendingIntent result = PendingIntent.getActivity(mContext, 0, intent,
-                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            PendingIntent result = PendingIntent.getActivityAsUser(mContext, 0, intent,
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT,
+                    null, UserHandle.CURRENT);
             final String channelId = "LosHalShimLiveDisplay";
             final String title = LosHalShimResources.getString(
                     mContext, "live_display_title", "LiveDisplay");
@@ -607,12 +627,17 @@ public class LiveDisplayService extends LineageSystemService {
     }
 
     private int getInt(String setting, int defValue) {
-        return LineageSettings.System.getIntForUser(mContext.getContentResolver(),
-                setting, defValue, UserHandle.USER_CURRENT);
+        String val = LosHalShimSettingsStore.getString(setting, UserHandle.USER_CURRENT);
+        if (val == null) return defValue;
+        try {
+            return Integer.parseInt(val);
+        } catch (NumberFormatException e) {
+            return defValue;
+        }
     }
 
     private void putInt(String setting, int value) {
-        LineageSettings.System.putIntForUser(mContext.getContentResolver(),
-                setting, value, UserHandle.USER_CURRENT);
+        LosHalShimSettingsStore.putString(setting, Integer.toString(value),
+                UserHandle.USER_CURRENT);
     }
 }

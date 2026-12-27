@@ -12,18 +12,23 @@ import android.util.Log;
 import vendor.lineage.health.IChargingControl;
 
 import java.io.PrintWriter;
+import java.util.function.Supplier;
 
 public abstract class ChargingControlProvider {
-    protected final IChargingControl mChargingControl;
+    private final Supplier<IChargingControl> mChargingControlSupplier;
     protected final Context mContext;
 
     protected static final String TAG = "LineageHealth";
 
     protected boolean isEnabled = false;
 
-    ChargingControlProvider(Context context, IChargingControl chargingControl) {
+    ChargingControlProvider(Context context, Supplier<IChargingControl> chargingControlSupplier) {
         mContext = context;
-        mChargingControl = chargingControl;
+        mChargingControlSupplier = chargingControlSupplier;
+    }
+
+    protected final IChargingControl getChargingControl() {
+        return mChargingControlSupplier != null ? mChargingControlSupplier.get() : null;
     }
 
     public final boolean update(float batteryPct, int targetPct) {
@@ -155,11 +160,14 @@ public abstract class ChargingControlProvider {
      * @return Whether the provider supports the modes
      */
     public final boolean isHALModeSupported(int mode) {
+        IChargingControl hal = getChargingControl();
+        if (hal == null) {
+            return false;
+        }
         try {
-            Log.i(TAG, "isSupported mode called, param: " + mode + ", supported: "
-                    + mChargingControl.getSupportedMode());
-            return (mChargingControl.getSupportedMode() & mode) == mode;
-        } catch (RemoteException e) {
+            int supported = hal.getSupportedMode();
+            return (supported & mode) == mode;
+        } catch (RemoteException | RuntimeException e) {
             Log.e(TAG, "Unable to get supported mode from HAL!", e);
             return false;
         }

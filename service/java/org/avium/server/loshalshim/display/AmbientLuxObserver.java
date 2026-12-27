@@ -60,9 +60,10 @@ public class AmbientLuxObserver {
         mRingBuffer = new TimedMovingAverageRingBuffer(thresholdDuration);
 
         mSensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
-        mLightSensor = mSensorManager.getDefaultSensor(Sensor.TYPE_LIGHT);
-        mLightSensorRate = context.getResources().getInteger(
-                com.android.internal.R.integer.config_autoBrightnessLightSensorRate);
+        mLightSensor = mSensorManager != null
+                ? mSensorManager.getDefaultSensor(Sensor.TYPE_LIGHT) : null;
+        mLightSensorRate = Math.max(100, context.getResources().getInteger(
+                com.android.internal.R.integer.config_autoBrightnessLightSensorRate));
     }
 
     private class AmbientLuxHandler extends Handler {
@@ -146,6 +147,9 @@ public class AmbientLuxObserver {
     }
 
     private void enableLightSensor(boolean enable) {
+        if (mSensorManager == null || mLightSensor == null) {
+            return;
+        }
         if (enable && !mLightSensorEnabled) {
             mLightSensorEnabled = true;
             mSensorManager.registerListener(mListener, mLightSensor,

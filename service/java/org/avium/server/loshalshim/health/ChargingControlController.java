@@ -1,5 +1,6 @@
 /*
  * SPDX-FileCopyrightText: The LineageOS Project
+ * SPDX-FileCopyrightText: 2026 The AviumUI Project
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -15,7 +16,6 @@ import static org.avium.server.loshalshim.health.Util.msToString;
 
 import android.app.AlarmManager;
 import android.content.BroadcastReceiver;
-import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -23,13 +23,13 @@ import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Handler;
 import android.os.RemoteException;
-import android.os.ServiceManager;
 import android.text.format.DateUtils;
 import android.util.Log;
 
-import org.avium.loshalshim.providers.LineageSettings;
-
 import org.avium.loshalshim.internal.hal.LosHalShimResources;
+import org.avium.loshalshim.providers.LineageSettings;
+import org.avium.server.loshalshim.common.LosHalShimUiController;
+import org.avium.server.loshalshim.common.VendorInterfaceManager;
 import org.avium.server.loshalshim.health.ccprovider.ChargingControlProvider;
 import org.avium.server.loshalshim.health.ccprovider.Deadline;
 import org.avium.server.loshalshim.health.ccprovider.Limit;
@@ -40,12 +40,13 @@ import vendor.lineage.health.IChargingControl;
 import java.io.PrintWriter;
 
 public class ChargingControlController extends LineageHealthFeature {
-    private final IChargingControl mChargingControl;
-    private final ContentResolver mContentResolver;
+    private final VendorInterfaceManager<IChargingControl> mHalManager;
     private ChargingControlNotification mChargingNotification;
     private LineageHealthBatteryBroadcastReceiver mBattReceiver;
     private BroadcastReceiver mAlarmBroadcastReceiver;
+    private BroadcastReceiver mCancelDisconnectReceiver;
     private boolean mIsEnabled = false;
+    private volatile boolean mStarted = false;
 
     // Defaults
     private boolean mDefaultEnabled = false;
@@ -80,18 +81,6 @@ public class ChargingControlController extends LineageHealthFeature {
     public ChargingControlController(Context context, Handler handler) {
         super(context, handler);
 
-        mContentResolver = mContext.getContentResolver();
-        mChargingControl = IChargingControl.Stub.asInterface(
-                ServiceManager.waitForDeclaredService(
-                        IChargingControl.DESCRIPTOR + "/default"));
-
-        if (mChargingControl == null) {
-            Log.i(TAG, "Lineage Health HAL not found");
-            return;
-        }
-
-        mChargingNotification = new ChargingControlNotification(context, this);
-
         mDefaultEnabled = LosHalShimResources.getBoolean(
                 mContext, "config_chargingControlEnabled", false);
         mDefaultMode = LosHalShimResources.getInteger(
@@ -103,10 +92,26 @@ public class ChargingControlController extends LineageHealthFeature {
         mDefaultLimit = LosHalShimResources.getInteger(
                 mContext, "config_defaultChargingControlLimit", 80);
 
-        // Set up charging control providers
-        mDeadline = new Deadline(mChargingControl, mContext);
-        mLimit = new Limit(mChargingControl, mContext);
-        mToggle = new Toggle(mChargingControl, mContext);
+        mHalManager = new VendorInterfaceManager<>(
+                IChargingControl.DESCRIPTOR + "/default",
+                IChargingControl.Stub.class,
+                this::onHalBound,
+                () -> Log.w(TAG, "vendor.lineage.health.IChargingControl died"));
+
+        if (mHalManager.isDeclared()) {
+            mHalManager.start();
+        } else {
+            Log.i(TAG, "Lineage Health IChargingControl HAL not declared");
+        }
+    }
+
+    private synchronized void initProvidersLocked() {
+        if (mChargingNotification == null) {
+            mChargingNotification = new ChargingControlNotification(mContext, this);
+        }
+        mDeadline = new Deadline(mHalManager::getInterface, mContext);
+        mLimit = new Limit(mHalManager::getInterface, mContext);
+        mToggle = new Toggle(mHalManager::getInterface, mContext);
 
         mCurrentProvider = getProviderForMode(getMode());
         if (mCurrentProvider == null) {
@@ -117,33 +122,54 @@ public class ChargingControlController extends LineageHealthFeature {
             } else if (mDeadline.isSupported()) {
                 mCurrentProvider = mDeadline;
             } else {
-                Log.w(TAG, "No charging control provider is supported");
+                Log.w(TAG, "No charging control provider is supported by HAL");
             }
         }
     }
 
+    private void onHalBound(IChargingControl hal) {
+        initProvidersLocked();
+        if (mStarted) {
+            mHandler.post(() -> {
+                handleSettingChange();
+                LosHalShimUiController.syncAll(mContext);
+            });
+        }
+    }
+
+    public boolean isDeclared() {
+        return mHalManager.isDeclared();
+    }
+
     @Override
-    public boolean isSupported() {
-        return mChargingControl != null;
+    public synchronized boolean isSupported() {
+        return mHalManager.isAvailable() && mCurrentProvider != null;
     }
 
     public boolean isEnabled() {
-        return LineageSettings.System.getInt(mContentResolver,
-                LineageSettings.System.CHARGING_CONTROL_ENABLED, 0) != 0;
+        return getBoolean(LineageSettings.System.CHARGING_CONTROL_ENABLED, mDefaultEnabled);
     }
 
     public boolean setEnabled(boolean enabled) {
+        if (!isSupported()) {
+            return false;
+        }
         putBoolean(LineageSettings.System.CHARGING_CONTROL_ENABLED, enabled);
         return true;
     }
 
     public int getMode() {
-        return LineageSettings.System.getInt(mContentResolver,
-                LineageSettings.System.CHARGING_CONTROL_MODE,
-                mDefaultMode);
+        return getInt(LineageSettings.System.CHARGING_CONTROL_MODE, mDefaultMode);
     }
 
-    public boolean setMode(int mode) {
+    private synchronized void switchProvider(ChargingControlProvider next) {
+        if (mCurrentProvider != null && mCurrentProvider != next) {
+            mCurrentProvider.disable();
+        }
+        mCurrentProvider = next;
+    }
+
+    public synchronized boolean setMode(int mode) {
         if (!isSupported() || mode < MODE_NONE || mode > MODE_LIMIT) {
             return false;
         }
@@ -153,13 +179,13 @@ public class ChargingControlController extends LineageHealthFeature {
             return false;
         }
 
-        mCurrentProvider = provider;
+        switchProvider(provider);
         putInt(LineageSettings.System.CHARGING_CONTROL_MODE, mode);
         return true;
     }
 
     ChargingControlProvider getProviderForMode(int mode) {
-        if (!isSupported() || mode < MODE_NONE || mode > MODE_LIMIT) {
+        if (!mHalManager.isAvailable() || mode < MODE_NONE || mode > MODE_LIMIT) {
             return null;
         }
 
@@ -174,9 +200,6 @@ public class ChargingControlController extends LineageHealthFeature {
             if (mDeadline != null && mDeadline.isSupported()) {
                 return mDeadline;
             }
-            if (mLimit != null && mLimit.isSupported()) {
-                return mLimit;
-            }
             if (mToggle != null && mToggle.isSupported()) {
                 return mToggle;
             }
@@ -185,14 +208,28 @@ public class ChargingControlController extends LineageHealthFeature {
         return null;
     }
 
+    private int getFallbackSupportedMode() {
+        if (getProviderForMode(mDefaultMode) != null) {
+            return mDefaultMode;
+        }
+        if (mDeadline != null && mDeadline.isSupported()) {
+            return MODE_AUTO;
+        }
+        if (mToggle != null && mToggle.isSupported()) {
+            return MODE_AUTO;
+        }
+        if (mLimit != null && mLimit.isSupported()) {
+            return MODE_LIMIT;
+        }
+        return MODE_NONE;
+    }
+
     public int getStartTime() {
-        return LineageSettings.System.getInt(mContentResolver,
-                LineageSettings.System.CHARGING_CONTROL_START_TIME,
-                mDefaultStartTime);
+        return getInt(LineageSettings.System.CHARGING_CONTROL_START_TIME, mDefaultStartTime);
     }
 
     public boolean setStartTime(int time) {
-        if (time < 0 || time > 24 * 60 * 60) {
+        if (time < 0 || time >= 24 * 60 * 60) {
             return false;
         }
 
@@ -201,13 +238,11 @@ public class ChargingControlController extends LineageHealthFeature {
     }
 
     public int getTargetTime() {
-        return LineageSettings.System.getInt(mContentResolver,
-                LineageSettings.System.CHARGING_CONTROL_TARGET_TIME,
-                mDefaultTargetTime);
+        return getInt(LineageSettings.System.CHARGING_CONTROL_TARGET_TIME, mDefaultTargetTime);
     }
 
     public boolean setTargetTime(int time) {
-        if (time < 0 || time > 24 * 60 * 60) {
+        if (time < 0 || time >= 24 * 60 * 60) {
             return false;
         }
 
@@ -216,9 +251,7 @@ public class ChargingControlController extends LineageHealthFeature {
     }
 
     public int getLimit() {
-        return LineageSettings.System.getInt(mContentResolver,
-                LineageSettings.System.CHARGING_CONTROL_LIMIT,
-                mDefaultLimit);
+        return getInt(LineageSettings.System.CHARGING_CONTROL_LIMIT, mDefaultLimit);
     }
 
     public boolean setLimit(int limit) {
@@ -231,11 +264,21 @@ public class ChargingControlController extends LineageHealthFeature {
     }
 
     public boolean reset() {
-        return setEnabled(mDefaultEnabled) && setMode(mDefaultMode) && setLimit(mDefaultLimit)
-                && setStartTime(mDefaultStartTime) && setTargetTime(mDefaultTargetTime);
+        if (!isSupported()) {
+            return false;
+        }
+        int targetMode = getFallbackSupportedMode();
+        return setEnabled(mDefaultEnabled)
+                && (targetMode == MODE_NONE || setMode(targetMode))
+                && setLimit(mDefaultLimit)
+                && setStartTime(mDefaultStartTime)
+                && setTargetTime(mDefaultTargetTime);
     }
 
     private void updateBatteryInfo(Intent intent) {
+        if (mCurrentProvider == null) {
+            return;
+        }
         int battStatus = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
         int battPlugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
 
@@ -253,7 +296,7 @@ public class ChargingControlController extends LineageHealthFeature {
 
         int level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
         int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
-        if (level == -1 || scale == -1) {
+        if (level == -1 || scale <= 0) {
             return;
         }
 
@@ -274,27 +317,41 @@ public class ChargingControlController extends LineageHealthFeature {
 
     @Override
     public void onStart() {
-        if (mChargingControl == null) {
+        mStarted = true;
+        if (!mHalManager.isDeclared()) {
             return;
         }
 
         // Register setting observer
         registerSettings(MODE_URI, LIMIT_URI, ENABLED_URI, START_TIME_URI, TARGET_TIME_URI);
 
-        handleSettingChange();
+        if (isSupported()) {
+            handleSettingChange();
+        }
     }
 
     public boolean isChargingModeSupported(int mode) {
+        IChargingControl hal = mHalManager.getInterface();
+        if (hal == null) {
+            return false;
+        }
         try {
-            return isSupported() && (mChargingControl.getSupportedMode() & mode) != 0;
+            return (hal.getSupportedMode() & mode) != 0;
         } catch (RemoteException | RuntimeException e) {
             Log.w(TAG, "isChargingModeSupported failed", e);
             return false;
         }
     }
 
-    protected void resetInternalState() {
+    protected synchronized void resetInternalState() {
         mIsControlCancelledOnce = false;
+        if (mCancelDisconnectReceiver != null) {
+            try {
+                mContext.unregisterReceiver(mCancelDisconnectReceiver);
+            } catch (IllegalArgumentException ignored) {
+            }
+            mCancelDisconnectReceiver = null;
+        }
         if (mChargingNotification != null) {
             mChargingNotification.cancel();
         }
@@ -303,91 +360,62 @@ public class ChargingControlController extends LineageHealthFeature {
         }
     }
 
-    protected void setChargingCancelledOnce() {
+    protected synchronized void setChargingCancelledOnce() {
+        if (mCurrentProvider == null) {
+            return;
+        }
         mIsControlCancelledOnce = true;
 
         if (mCurrentProvider.requiresBatteryLevelMonitoring()) {
+            if (mCancelDisconnectReceiver != null) {
+                try {
+                    mContext.unregisterReceiver(mCancelDisconnectReceiver);
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
             IntentFilter disconnectFilter = new IntentFilter(
                     Intent.ACTION_POWER_DISCONNECTED);
 
-            // Register a one-time receiver that resets internal state on power
-            // disconnection
-            mContext.registerReceiver(new BroadcastReceiver() {
+            // Register a one-time receiver that resets internal state on power disconnection
+            mCancelDisconnectReceiver = new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context context, Intent intent) {
                     Log.i(TAG, "Power disconnected, reset internal states");
                     resetInternalState();
-                    mContext.unregisterReceiver(this);
                 }
-            }, disconnectFilter, Context.RECEIVER_EXPORTED);
+            };
+            mContext.registerReceiver(mCancelDisconnectReceiver, disconnectFilter,
+                    Context.RECEIVER_EXPORTED);
         }
 
         mCurrentProvider.disable();
-        mChargingNotification.cancel();
-    }
-
-    private void onPowerConnected() {
-        if (mBattReceiver == null) {
-            mBattReceiver = new LineageHealthBatteryBroadcastReceiver();
-        } else {
-            mContext.unregisterReceiver(mBattReceiver);
-        }
-        IntentFilter battFilter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
-        mContext.registerReceiver(mBattReceiver, battFilter, Context.RECEIVER_EXPORTED);
-    }
-
-    private void onPowerDisconnected() {
-        if (mBattReceiver != null) {
-            mContext.unregisterReceiver(mBattReceiver);
-            mBattReceiver = null;
-        }
-
-        // On disconnected, reset internal state
-        resetInternalState();
-    }
-
-    private void onPowerStatus(boolean enable) {
-        // Don't do anything if it is not enabled
-        if (!isEnabled()) {
-            return;
-        }
-
-        if (enable) {
-            onPowerConnected();
-            updateChargeControl();
-        } else {
-            onPowerDisconnected();
+        if (mChargingNotification != null) {
+            mChargingNotification.cancel();
         }
     }
 
     private ChargeTime getChargeTime() {
-        // Get duration to target full time
         final long currentTime = System.currentTimeMillis();
         Log.i(TAG, "Current time is " + msToString(mContext, currentTime));
         long targetTime = 0, startTime = currentTime;
         int mode = getMode();
 
         if (mode == MODE_AUTO) {
-            // Use alarm as the target time. Maybe someday we can use a model.
             AlarmManager m = mContext.getSystemService(AlarmManager.class);
             if (m == null) {
                 Log.e(TAG, "Failed to get alarm service!");
-                mChargingNotification.cancel();
+                if (mChargingNotification != null) mChargingNotification.cancel();
                 return null;
             }
             AlarmManager.AlarmClockInfo alarmClockInfo = m.getNextAlarmClock();
             if (alarmClockInfo == null) {
-                // We didn't find an alarm. Clear waiting flags because we can't predict anyway
                 Log.w(TAG, "No alarm found, auto charging control has no effect");
-                mChargingNotification.cancel();
+                if (mChargingNotification != null) mChargingNotification.cancel();
                 return null;
             }
             targetTime = alarmClockInfo.getTriggerTime();
-
-            // Start time is 9 hours before the alarm
             startTime = targetTime - DateUtils.HOUR_IN_MILLIS * 9;
         } else if (mode == MODE_MANUAL) {
-            // User manually controlled time
             startTime = getTimeMillisFromSecondOfDay(getStartTime());
             targetTime = getTimeMillisFromSecondOfDay(getTargetTime());
 
@@ -409,35 +437,56 @@ public class ChargingControlController extends LineageHealthFeature {
         Log.i(TAG, "Got target time " + msToString(mContext, targetTime)
                 + ", start time " + msToString(mContext, startTime)
                 + ", current time " + msToString(mContext, currentTime));
-        Log.i(TAG, "Raw: " + targetTime + ", " + startTime + ", " + currentTime);
 
         return new ChargeTime(startTime, targetTime);
     }
 
-    protected void updateChargeControl() {
+    protected synchronized void updateChargeControl() {
+        if (mCurrentProvider == null) {
+            return;
+        }
         if (!isEnabled() || mIsControlCancelledOnce || !mIsPowerConnected) {
             mCurrentProvider.disable();
-            mChargingNotification.cancel();
+            if (mChargingNotification != null) {
+                mChargingNotification.cancel();
+            }
             return;
         }
 
         int mode = getMode();
         int limit = getLimit();
 
+        if (!isProvideSupportCCMode(mode)) {
+            ChargingControlProvider provider = getProviderForMode(mode);
+            if (provider != null) {
+                switchProvider(provider);
+            } else {
+                mCurrentProvider.disable();
+                if (mChargingNotification != null) {
+                    mChargingNotification.cancel();
+                }
+                return;
+            }
+        }
+
         mCurrentProvider.enable();
 
         if (mode == MODE_LIMIT) {
             if (mCurrentProvider.update(mBatteryPct, limit)) {
-                mChargingNotification.post(limit, mBatteryPct >= limit);
+                if (mChargingNotification != null) {
+                    mChargingNotification.post(limit, mBatteryPct >= limit);
+                }
             }
         } else {
             ChargeTime chargeTime = getChargeTime();
             if (chargeTime != null) {
                 if (mCurrentProvider.update(mBatteryPct, chargeTime.getStartTime(),
                         chargeTime.getTargetTime(), mode)) {
-                    mChargingNotification.post(chargeTime.getTargetTime(),
-                            mBatteryPct == 100);
-                } else {
+                    if (mChargingNotification != null) {
+                        mChargingNotification.post(chargeTime.getTargetTime(),
+                                mBatteryPct == 100);
+                    }
+                } else if (mChargingNotification != null) {
                     mChargingNotification.cancel();
                 }
             }
@@ -454,55 +503,68 @@ public class ChargingControlController extends LineageHealthFeature {
                         updateChargeControl();
                     }
                 };
-                mContext.registerReceiver(mAlarmBroadcastReceiver, alarmChangedFilter, Context.RECEIVER_EXPORTED);
+                mContext.registerReceiver(mAlarmBroadcastReceiver, alarmChangedFilter,
+                        Context.RECEIVER_EXPORTED);
             }
         } else {
             if (mAlarmBroadcastReceiver != null) {
-                mContext.unregisterReceiver(mAlarmBroadcastReceiver);
+                try {
+                    mContext.unregisterReceiver(mAlarmBroadcastReceiver);
+                } catch (IllegalArgumentException ignored) {
+                }
                 mAlarmBroadcastReceiver = null;
             }
         }
     }
 
-    /**
-     * Whether the current charging control mode supports supports the mode.
-     * Available modes:
-     *     - ${@link org.avium.loshalshim.health.HealthInterface#MODE_AUTO}
-     *     - ${@link org.avium.loshalshim.health.HealthInterface#MODE_MANUAL}
-     *     - ${@link org.avium.loshalshim.health.HealthInterface#MODE_LIMIT}
-     */
     private boolean isProvideSupportCCMode(int mode) {
-        return mCurrentProvider.isChargingControlModeSupported(mode);
+        return mCurrentProvider != null && mCurrentProvider.isChargingControlModeSupported(mode);
     }
 
-    private void handleSettingChange() {
-        int mode = getMode();
+    private synchronized void handleSettingChange() {
+        if (!isSupported()) {
+            return;
+        }
 
-        if (mIsEnabled != isEnabled()) {
-            mIsEnabled = isEnabled();
+        int mode = getMode();
+        ChargingControlProvider desiredProvider = getProviderForMode(mode);
+        if (desiredProvider != null) {
+            switchProvider(desiredProvider);
+        } else {
+            int fallbackMode = getFallbackSupportedMode();
+            if (fallbackMode != MODE_NONE && fallbackMode != mode) {
+                Log.w(TAG, "Mode " + mode + " is not supported by HAL, falling back to "
+                        + fallbackMode);
+                setMode(fallbackMode);
+            }
+        }
+
+        boolean enabledNow = isEnabled();
+        if (mIsEnabled != enabledNow) {
+            mIsEnabled = enabledNow;
 
             if (mIsEnabled) {
                 if (mBattReceiver == null) {
                     mBattReceiver = new LineageHealthBatteryBroadcastReceiver();
                 } else {
-                    mContext.unregisterReceiver(mBattReceiver);
+                    try {
+                        mContext.unregisterReceiver(mBattReceiver);
+                    } catch (IllegalArgumentException ignored) {
+                    }
                 }
                 IntentFilter battFilter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
                 mContext.registerReceiver(mBattReceiver, battFilter, Context.RECEIVER_EXPORTED);
                 Log.i(TAG, "Enabled charging control, start monitoring battery");
             } else {
                 if (mBattReceiver != null) {
-                    mContext.unregisterReceiver(mBattReceiver);
+                    try {
+                        mContext.unregisterReceiver(mBattReceiver);
+                    } catch (IllegalArgumentException ignored) {
+                    }
                     mBattReceiver = null;
                 }
                 Log.i(TAG, "Disabled charging control, stop monitoring battery");
             }
-        }
-
-        if (!isProvideSupportCCMode(mode)) {
-            Log.e(TAG, "Current provider does not support mode: " + mode
-                    + ", setting to default mode");
-            setMode(mDefaultMode);
         }
 
         // Reset internal states
@@ -521,9 +583,11 @@ public class ChargingControlController extends LineageHealthFeature {
     }
 
     @Override
-    public void dump(PrintWriter pw) {
+    public synchronized void dump(PrintWriter pw) {
         pw.println();
         pw.println("ChargingControlController Configuration:");
+        pw.println("  HAL declared: " + mHalManager.isDeclared());
+        pw.println("  HAL available: " + mHalManager.isAvailable());
         pw.println("  Enabled: " + isEnabled());
         pw.println("  Mode: " + getMode());
         pw.println("  Limit: " + getLimit());
@@ -534,11 +598,17 @@ public class ChargingControlController extends LineageHealthFeature {
         pw.println("  mIsEnabled: " + mIsEnabled);
         pw.println("  mBatteryPct: " + mBatteryPct);
         pw.println("  mIsPowerConnected: " + mIsPowerConnected);
-        pw.println("  mIsNotificationPosted: " + mChargingNotification.isPosted());
-        pw.println("  mIsDoneNotification: " + mChargingNotification.isDoneNotification());
+        if (mChargingNotification != null) {
+            pw.println("  mIsNotificationPosted: " + mChargingNotification.isPosted());
+            pw.println("  mIsDoneNotification: " + mChargingNotification.isDoneNotification());
+        }
         pw.println("  mIsControlCancelledOnce: " + mIsControlCancelledOnce);
         pw.println();
-        mCurrentProvider.dump(pw);
+        if (mCurrentProvider != null) {
+            mCurrentProvider.dump(pw);
+        } else {
+            pw.println("  mCurrentProvider: null");
+        }
     }
 
     /* Battery Broadcast Receiver */
@@ -550,7 +620,6 @@ public class ChargingControlController extends LineageHealthFeature {
         }
     }
 
-    /* A representation of start and target time */
     static final class ChargeTime {
         private final long mStartTime;
         private final long mTargetTime;

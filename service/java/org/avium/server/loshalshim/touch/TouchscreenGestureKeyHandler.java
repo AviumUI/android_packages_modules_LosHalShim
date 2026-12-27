@@ -7,6 +7,7 @@
 
 package org.avium.server.loshalshim.touch;
 
+import android.app.ActivityManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -85,6 +86,7 @@ public final class TouchscreenGestureKeyHandler implements LosHalShimKeyHandlerI
     private String mRearCameraId;
     private boolean mTorchEnabled;
     private boolean mRegistered;
+    private TouchscreenGesture[] mGestures;
 
     private final CameraManager.TorchCallback mTorchCallback = new CameraManager.TorchCallback() {
         @Override
@@ -130,13 +132,16 @@ public final class TouchscreenGestureKeyHandler implements LosHalShimKeyHandlerI
             mHandler = new Handler(mHandlerThread.getLooper());
         }
 
+        mGestures = gestures;
         findRearCamera();
         reloadMapping(gestures);
 
-        android.net.Uri[] uris = new android.net.Uri[gestures.length];
+        android.net.Uri[] uris = new android.net.Uri[gestures.length * 2];
         for (int i = 0; i < gestures.length; i++) {
-            uris[i] = LineageSettings.System.getUriFor(
+            uris[i * 2] = LineageSettings.System.getUriFor(
                     LineageSettings.System.TOUCHSCREEN_GESTURE_ACTION_PREFIX + gestures[i].id);
+            uris[i * 2 + 1] = LineageSettings.System.getUriFor(
+                    LineageSettings.System.TOUCHSCREEN_GESTURE_PREFIX + gestures[i].id);
         }
         LosHalShimSettingsStore.registerListener(mHandler, uri -> reloadMapping(gestures), uris);
 
@@ -167,10 +172,24 @@ public final class TouchscreenGestureKeyHandler implements LosHalShimKeyHandlerI
         }
     }
 
+    public void onUserSwitched() {
+        final TouchscreenGesture[] gestures = mGestures;
+        if (mHandler != null && gestures != null) {
+            mHandler.post(() -> reloadMapping(gestures));
+        }
+    }
+
     private void reloadMapping(TouchscreenGesture[] gestures) {
         synchronized (mKeycodeToAction) {
             mKeycodeToAction.clear();
             for (TouchscreenGesture g : gestures) {
+                if (g == null) continue;
+                String enabled = LosHalShimSettingsStore.getString(
+                        LineageSettings.System.TOUCHSCREEN_GESTURE_PREFIX + g.id,
+                        UserHandle.USER_CURRENT);
+                if ("0".equals(enabled)) {
+                    continue;
+                }
                 String val = LosHalShimSettingsStore.getString(
                         LineageSettings.System.TOUCHSCREEN_GESTURE_ACTION_PREFIX + g.id,
                         UserHandle.USER_CURRENT);
@@ -317,7 +336,11 @@ public final class TouchscreenGestureKeyHandler implements LosHalShimKeyHandlerI
     }
 
     private void toggleFlashlight() {
-        if (mCameraManager == null || mRearCameraId == null) return;
+        if (mCameraManager == null) return;
+        if (mRearCameraId == null) {
+            findRearCamera();
+        }
+        if (mRearCameraId == null) return;
         try {
             mCameraManager.setTorchMode(mRearCameraId, !mTorchEnabled);
         } catch (CameraAccessException e) {
@@ -337,7 +360,7 @@ public final class TouchscreenGestureKeyHandler implements LosHalShimKeyHandlerI
         intent.addCategory(category);
         PackageManager pm = mContext.getPackageManager();
         List<ResolveInfo> list = pm.queryIntentActivitiesAsUser(
-                intent, PackageManager.MATCH_DEFAULT_ONLY, UserHandle.USER_CURRENT);
+                intent, PackageManager.MATCH_DEFAULT_ONLY, ActivityManager.getCurrentUser());
         if (list != null && !list.isEmpty()) {
             wakeAndStartActivity(intent);
         }

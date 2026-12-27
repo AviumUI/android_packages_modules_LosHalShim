@@ -5,9 +5,7 @@
 
 package org.avium.server.loshalshim.health.ccprovider;
 
-import static org.avium.loshalshim.health.HealthInterface.MODE_AUTO;
 import static org.avium.loshalshim.health.HealthInterface.MODE_LIMIT;
-import static org.avium.loshalshim.health.HealthInterface.MODE_MANUAL;
 
 import android.content.Context;
 import android.util.Log;
@@ -19,12 +17,13 @@ import vendor.lineage.health.ChargingLimitInfo;
 import vendor.lineage.health.IChargingControl;
 
 import java.io.PrintWriter;
+import java.util.function.Supplier;
 
 public class Limit extends ChargingControlProvider {
     protected final int mChargingLimitMargin;
 
-    public Limit(IChargingControl chargingControl, Context context) {
-        super(context, chargingControl);
+    public Limit(Supplier<IChargingControl> chargingControlSupplier, Context context) {
+        super(context, chargingControlSupplier);
 
         boolean isBypassSupported = isHALModeSupported(ChargingControlSupportedMode.BYPASS);
         if (!isBypassSupported) {
@@ -58,16 +57,21 @@ public class Limit extends ChargingControlProvider {
     }
 
     private boolean setChargingLimit(int targetPct) {
+        IChargingControl hal = getChargingControl();
+        if (hal == null) {
+            return false;
+        }
         try {
-            if (mChargingControl.getChargingLimit().max != targetPct) {
+            ChargingLimitInfo current = hal.getChargingLimit();
+            if (current == null || current.max != targetPct) {
                 ChargingLimitInfo limit = new ChargingLimitInfo();
                 if (targetPct == 100) {
                     limit.min = 0;
                 } else {
-                    limit.min = targetPct - mChargingLimitMargin;
+                    limit.min = Math.max(0, targetPct - mChargingLimitMargin);
                 }
                 limit.max = targetPct;
-                mChargingControl.setChargingLimit(limit);
+                hal.setChargingLimit(limit);
             }
             return true;
         } catch (Exception e) {
@@ -88,7 +92,7 @@ public class Limit extends ChargingControlProvider {
 
     @Override
     public boolean isChargingControlModeSupported(int mode) {
-        return mode == MODE_AUTO || mode == MODE_MANUAL || mode == MODE_LIMIT;
+        return mode == MODE_LIMIT;
     }
 
     @Override

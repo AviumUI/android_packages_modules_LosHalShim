@@ -56,9 +56,10 @@ public class Util {
      * @return UTC milliseconds from epoch
      */
     static public long getTimeMillisFromSecondOfDay(int time) {
+        int normalized = ((time % 86400) + 86400) % 86400;
         ZoneId utcZone = ZoneOffset.UTC;
         LocalDate currentDate = LocalDate.now();
-        LocalTime timeOfDay = LocalTime.ofSecondOfDay(time);
+        LocalTime timeOfDay = LocalTime.ofSecondOfDay(normalized);
 
         ZonedDateTime zonedDateTime = ZonedDateTime.of(currentDate, timeOfDay,
                         ZoneId.systemDefault())

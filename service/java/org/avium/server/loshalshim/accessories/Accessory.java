@@ -5,6 +5,7 @@
 
 package org.avium.server.loshalshim.accessories;
 
+import android.content.Context;
 import android.os.RemoteException;
 import android.text.TextUtils;
 import android.util.Log;
@@ -21,6 +22,7 @@ import org.avium.loshalshim.accessories.IAccessory;
 import org.avium.loshalshim.accessories.IAccessoryCallback;
 import org.avium.loshalshim.accessories.IAccessoryPairingCallback;
 import org.avium.loshalshim.accessories.PairingStatus;
+import org.avium.loshalshim.internal.hal.LosHalShimResources;
 
 import org.avium.server.loshalshim.common.CallbacksManager;
 import org.avium.server.loshalshim.common.Dumpable;
@@ -36,6 +38,7 @@ import java.util.function.Consumer;
 public class Accessory implements Dumpable {
     private static final String TAG = "Accessory";
 
+    private final Context mContext;
     // Vendor interface
     private final vendor.lineage.accessories.IAccessory mAccessoryInterface;
 
@@ -107,6 +110,7 @@ public class Accessory implements Dumpable {
     private final IAccessory.Stub mService = new IAccessory.Stub() {
         @Override
         public AccessoryInfo getAccessoryInfo() {
+            LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             try {
                 return toFwk(mAccessoryInterface.getAccessoryInfo());
             } catch (RemoteException e) {
@@ -116,6 +120,7 @@ public class Accessory implements Dumpable {
 
         @Override
         public void setEnabled(boolean enabled) {
+            LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             try {
                 mAccessoryInterface.setEnabled(enabled);
             } catch (RemoteException e) {
@@ -126,40 +131,55 @@ public class Accessory implements Dumpable {
 
         @Override
         public void registerCallback(IAccessoryCallback callback) throws RemoteException {
+            LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
+            if (callback == null) {
+                return;
+            }
             mCallbacks.registerCallback(callback);
 
-            // Pass the current accessory info
-            callback.onAccessoryInfoUpdated(mAccessoryInfo);
+            // Pass the current accessory info if available
+            AccessoryInfo info = mAccessoryInfo;
+            if (info != null) {
+                callback.onAccessoryInfoUpdated(info);
+            }
         }
 
         @Override
         public void unregisterCallback(IAccessoryCallback callback) {
+            LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mCallbacks.unregisterCallback(callback);
         }
 
         @Override
         public void registerPairingCallback(IAccessoryPairingCallback callback)
                 throws RemoteException {
+            LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
+            if (callback == null) {
+                return;
+            }
             mPairingCallbacks.registerCallback(callback);
             callback.onPairingStatusUpdated(mPairingStatus);
         }
 
         @Override
         public void unregisterPairingCallback(IAccessoryPairingCallback callback) {
+            LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mPairingCallbacks.unregisterCallback(callback);
         }
 
         @Override
         public void retryPairing() {
+            LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mOnRetryPairing.accept(Accessory.this);
         }
     };
 
-    private Accessory(vendor.lineage.accessories.IAccessory accessoryInterface,
+    private Accessory(Context context, vendor.lineage.accessories.IAccessory accessoryInterface,
             BiConsumer<Accessory, AccessoryInfo> onAccessoryInfoUpdated,
             Consumer<Accessory> onRequestDataLinkConnection,
             Consumer<Accessory> onRetryPairing,
             BiConsumer<Accessory, Boolean> onSetEnabled) throws RemoteException {
+        mContext = context;
         mAccessoryInterface = accessoryInterface;
         mOnAccessoryInfoUpdated = onAccessoryInfoUpdated;
         mOnRequestDataLinkConnection = onRequestDataLinkConnection;
@@ -178,17 +198,23 @@ public class Accessory implements Dumpable {
      * @param onSetEnabled Called on the binder thread once a client enabled or disabled the
      *                     accessory
      */
-    public static Accessory from(vendor.lineage.accessories.IAccessory accessoryInterface,
+    public static Accessory from(Context context,
+            vendor.lineage.accessories.IAccessory accessoryInterface,
             BiConsumer<Accessory, AccessoryInfo> onAccessoryInfoUpdated,
             Consumer<Accessory> onRequestDataLinkConnection,
             Consumer<Accessory> onRetryPairing,
             BiConsumer<Accessory, Boolean> onSetEnabled) throws RemoteException {
-        return new Accessory(accessoryInterface, onAccessoryInfoUpdated,
+        return new Accessory(context, accessoryInterface, onAccessoryInfoUpdated,
                 onRequestDataLinkConnection, onRetryPairing, onSetEnabled);
     }
 
     public IAccessory asInterface() {
         return mService;
+    }
+
+    public void kill() {
+        mCallbacks.kill();
+        mPairingCallbacks.kill();
     }
 
     /**
@@ -293,11 +319,13 @@ public class Accessory implements Dumpable {
      */
     private void updateDataLinkStatus() {
         DataLinkStatus status = null;
-        if (mDataLinkConnected != null && mDataLinkConnected) {
-            status = new DataLinkStatus();
-            status.displayName = mDataLinkDisplayName;
-            status.batteryInfo = mDataLinkBatteryInfo;
-            status.firmwareVersion = mDataLinkFirmwareVersion;
+        synchronized (mInfoLock) {
+            if (mDataLinkConnected != null && mDataLinkConnected) {
+                status = new DataLinkStatus();
+                status.displayName = mDataLinkDisplayName;
+                status.batteryInfo = mDataLinkBatteryInfo;
+                status.firmwareVersion = mDataLinkFirmwareVersion;
+            }
         }
 
         try {

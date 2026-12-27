@@ -35,7 +35,7 @@ public class HealthInterface {
     public static final int MODE_LIMIT = 3;
 
     private static final String TAG = "HealthInterface";
-    private static IHealthInterface sService;
+    private static volatile IHealthInterface sService;
     private static HealthInterface sInstance;
     private Context mContext;
 
@@ -64,7 +64,7 @@ public class HealthInterface {
     }
 
     /** @hide **/
-    public static IHealthInterface getService() {
+    public static synchronized IHealthInterface getService() {
         if (sService != null && sService.asBinder().isBinderAlive()) {
             return sService;
         }
@@ -86,7 +86,7 @@ public class HealthInterface {
             sService = getService();
         }
         if (sService == null) {
-            Log.w(TAG, "not connected to LineageHardwareManagerService");
+            Log.w(TAG, "not connected to HealthInterfaceService");
             return false;
         }
         return true;

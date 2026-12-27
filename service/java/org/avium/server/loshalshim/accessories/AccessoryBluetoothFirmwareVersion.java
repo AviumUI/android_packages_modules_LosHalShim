@@ -190,7 +190,7 @@ public class AccessoryBluetoothFirmwareVersion implements Dumpable {
                         && status == BluetoothGatt.GATT_SUCCESS
                         && FIRMWARE_REVISION_STRING_UUID.equals(characteristic.getUuid())) {
                     Tracked tracked = mAccessories.get(id);
-                    if (tracked != null) {
+                    if (tracked != null && value != null) {
                         String version = new String(value, StandardCharsets.UTF_8).trim();
                         tracked.accessory.setDataLinkFirmwareVersion(
                                 TextUtils.isEmpty(version) ? null : version);

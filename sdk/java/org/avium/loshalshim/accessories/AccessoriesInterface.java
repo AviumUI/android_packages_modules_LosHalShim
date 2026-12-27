@@ -16,7 +16,7 @@ import org.avium.loshalshim.app.LineageContextConstants;
 public class AccessoriesInterface {
     private static final String TAG = "AccessoriesInterface";
 
-    private static IAccessoriesInterface sService;
+    private static volatile IAccessoriesInterface sService;
     private static AccessoriesInterface sInstance;
 
     private final Context mContext;
@@ -47,7 +47,7 @@ public class AccessoriesInterface {
     }
 
     /** @hide **/
-    public static IAccessoriesInterface getService() {
+    public static synchronized IAccessoriesInterface getService() {
         if (sService != null && sService.asBinder().isBinderAlive()) {
             return sService;
         }

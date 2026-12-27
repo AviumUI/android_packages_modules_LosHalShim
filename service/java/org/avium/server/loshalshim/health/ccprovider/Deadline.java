@@ -15,12 +15,13 @@ import vendor.lineage.health.ChargingControlSupportedMode;
 import vendor.lineage.health.IChargingControl;
 
 import java.io.PrintWriter;
+import java.util.function.Supplier;
 
 public class Deadline extends ChargingControlProvider {
     private long mSavedTargetTime;
 
-    public Deadline(IChargingControl chargingControl, Context context) {
-        super(context, chargingControl);
+    public Deadline(Supplier<IChargingControl> chargingControlSupplier, Context context) {
+        super(context, chargingControlSupplier);
     }
 
     @Override
@@ -35,8 +36,12 @@ public class Deadline extends ChargingControlProvider {
 
         Log.i(TAG, "Setting charge deadline: Deadline (seconds): " + deadline);
 
+        IChargingControl hal = getChargingControl();
+        if (hal == null) {
+            return false;
+        }
         try {
-            mChargingControl.setChargingDeadline(deadline);
+            hal.setChargingDeadline(deadline);
             mSavedTargetTime = targetTime;
         } catch (Exception e) {
             Log.e(TAG, "Failed to set charging deadline", e);
@@ -60,8 +65,12 @@ public class Deadline extends ChargingControlProvider {
     protected void onReset() {
         mSavedTargetTime = 0;
 
+        IChargingControl hal = getChargingControl();
+        if (hal == null) {
+            return;
+        }
         try {
-            mChargingControl.setChargingDeadline(-1);
+            hal.setChargingDeadline(-1);
         } catch (Exception e) {
             Log.e(TAG, "Failed to reset charging deadline", e);
         }

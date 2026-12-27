@@ -17,6 +17,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 
 import android.graphics.drawable.Icon;
+import android.os.UserHandle;
 import org.avium.loshalshim.internal.hal.LosHalShimResources;
 
 public class ChargingControlNotification {
@@ -106,7 +107,7 @@ public class ChargingControlNotification {
     }
 
     private void handleNotificationIntent(Intent intent) {
-        if (intent.getAction().equals(ACTION_CHARGING_CONTROL_CANCEL_ONCE)) {
+        if (intent != null && ACTION_CHARGING_CONTROL_CANCEL_ONCE.equals(intent.getAction())) {
             mChargingControlController.setChargingCancelledOnce();
         }
     }
@@ -129,9 +130,10 @@ public class ChargingControlNotification {
                     limit);
         }
 
+        if (mNotificationManager == null) return;
         Intent mainIntent = createSettingsIntent();
-        PendingIntent mainPendingIntent = PendingIntent.getActivity(mContext, 0, mainIntent,
-                PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent mainPendingIntent = PendingIntent.getActivityAsUser(mContext, 0, mainIntent,
+                PendingIntent.FLAG_IMMUTABLE, null, UserHandle.CURRENT);
 
         Intent cancelOnceIntent = new Intent(ACTION_CHARGING_CONTROL_CANCEL_ONCE).setPackage(mContext.getPackageName());
         PendingIntent cancelPendingIntent = PendingIntent.getBroadcast(mContext, 0,
@@ -151,7 +153,7 @@ public class ChargingControlNotification {
                                 icon, cancelLabel, cancelPendingIntent).build());
 
         createNotificationChannelIfNeeded();
-        mNotificationManager.notify(CHARGING_CONTROL_NOTIFICATION_ID, notification.build());
+        mNotificationManager.notifyAsUser(null, CHARGING_CONTROL_NOTIFICATION_ID, notification.build(), UserHandle.ALL);
     }
 
     private void postChargingDoneNotification(Long targetTime, int limit) {
@@ -172,9 +174,10 @@ public class ChargingControlNotification {
                     limit);
         }
 
+        if (mNotificationManager == null) return;
         Intent mainIntent = createSettingsIntent();
-        PendingIntent mainPendingIntent = PendingIntent.getActivity(mContext, 0, mainIntent,
-                PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent mainPendingIntent = PendingIntent.getActivityAsUser(mContext, 0, mainIntent,
+                PendingIntent.FLAG_IMMUTABLE, null, UserHandle.CURRENT);
 
         Icon icon = LosHalShimResources.getIcon(mContext, "ic_charging_control");
         Notification.Builder notification = new Notification.Builder(mContext,
@@ -196,7 +199,7 @@ public class ChargingControlNotification {
         }
 
         createNotificationChannelIfNeeded();
-        mNotificationManager.notify(CHARGING_CONTROL_NOTIFICATION_ID, notification.build());
+        mNotificationManager.notifyAsUser(null, CHARGING_CONTROL_NOTIFICATION_ID, notification.build(), UserHandle.ALL);
     }
 
     private void createNotificationChannelIfNeeded() {
@@ -215,7 +218,9 @@ public class ChargingControlNotification {
     }
 
     private void cancelChargingControlNotification() {
-        mNotificationManager.cancel(CHARGING_CONTROL_NOTIFICATION_ID);
+        if (mNotificationManager != null) {
+            mNotificationManager.cancelAsUser(null, CHARGING_CONTROL_NOTIFICATION_ID, UserHandle.ALL);
+        }
     }
 
     /* Notification Broadcast Receiver */

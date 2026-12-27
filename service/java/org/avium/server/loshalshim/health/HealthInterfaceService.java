@@ -62,11 +62,11 @@ public class HealthInterfaceService extends LineageSystemService {
     @Override
     public void onStart() {
         mCCC = new ChargingControlController(mContext, mHandler);
-        if (mCCC.isSupported()) {
+        if (mCCC.isDeclared() || mCCC.isSupported()) {
             mFeatures.add(mCCC);
         }
         mFCC = new FastChargeController(mContext, mHandler);
-        if (mFCC.isSupported()) {
+        if (mFCC.isDeclared() || mFCC.isSupported()) {
             mFeatures.add(mFCC);
         }
 
@@ -195,7 +195,6 @@ public class HealthInterfaceService extends LineageSystemService {
 
         @Override
         public void dump(FileDescriptor fd, PrintWriter pw, String[] args) {
-            LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(Manifest.permission.DUMP, TAG);
 
             pw.println();

@@ -10,18 +10,23 @@
     <application android:hasCode="false">
         <apex-system-service
             android:name="org.avium.server.loshalshim.LineageHardwareService"
-        />
-        <apex-system-service
-            android:name="org.avium.server.loshalshim.display.LiveDisplayService"
+            android:initOrder="50"
         />
         <apex-system-service
             android:name="org.avium.server.loshalshim.health.HealthInterfaceService"
+            android:initOrder="40"
         />
         <apex-system-service
             android:name="org.avium.server.loshalshim.accessories.AccessoriesInterfaceService"
+            android:initOrder="30"
         />
         <apex-system-service
             android:name="org.avium.server.loshalshim.powershare.PowerShareService"
+            android:initOrder="20"
+        />
+        <apex-system-service
+            android:name="org.avium.server.loshalshim.display.LiveDisplayService"
+            android:initOrder="10"
         />
     </application>
 </manifest>
