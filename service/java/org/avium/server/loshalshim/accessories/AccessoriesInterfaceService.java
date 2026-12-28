@@ -31,6 +31,7 @@ public class AccessoriesInterfaceService extends LineageSystemService {
     private static final String TAG = "AccessoriesInterfaceService";
 
     private final Context mContext;
+    private final ServiceThread mHandlerThread;
     private final Handler mHandler;
 
     // Features
@@ -73,10 +74,9 @@ public class AccessoriesInterfaceService extends LineageSystemService {
         super(context);
         mContext = context;
 
-        ServiceThread handlerThread = new ServiceThread(TAG, Process.THREAD_PRIORITY_DEFAULT,
-                false);
-        handlerThread.start();
-        mHandler = new Handler(handlerThread.getLooper());
+        mHandlerThread = new ServiceThread(TAG, Process.THREAD_PRIORITY_DEFAULT, false);
+        mHandlerThread.start();
+        mHandler = new Handler(mHandlerThread.getLooper());
 
         mAccessoriesController = new AccessoriesController(mContext, mHandler);
         if (mAccessoriesController.isSupported()) {
@@ -93,6 +93,8 @@ public class AccessoriesInterfaceService extends LineageSystemService {
     public void onStart() {
         if (!mFeatures.isEmpty()) {
             publishBinderService(LineageContextConstants.LINEAGE_ACCESSORIES_INTERFACE, mService);
+        } else {
+            mHandlerThread.quitSafely();
         }
     }
 

@@ -379,9 +379,12 @@ public class DisplayHardwareController extends LiveDisplayFeature {
             final IBinder flinger = ServiceManager.getService("SurfaceFlinger");
             if (flinger != null) {
                 final Parcel data = Parcel.obtain();
-                data.writeInterfaceToken("android.ui.ISurfaceComposer");
-                flinger.transact(1004, data, null, 0);
-                data.recycle();
+                try {
+                    data.writeInterfaceToken("android.ui.ISurfaceComposer");
+                    flinger.transact(1004, data, null, 0);
+                } finally {
+                    data.recycle();
+                }
             }
         } catch (RemoteException | RuntimeException ex) {
             Slog.e(TAG, "Failed to refresh screen", ex);

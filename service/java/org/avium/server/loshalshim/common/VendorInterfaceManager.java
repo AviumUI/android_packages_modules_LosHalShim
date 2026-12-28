@@ -25,6 +25,8 @@ import java.util.function.Consumer;
  */
 public class VendorInterfaceManager<T extends IInterface> {
     private static final String TAG = "VendorInterfaceManager";
+    private static final long RECONNECT_INITIAL_BACKOFF_MS = 1000L;
+    private static final long RECONNECT_MAX_BACKOFF_MS = 30000L;
 
     private final String mInterfaceName;
     private final Method mAsInterfaceMethod;
@@ -34,6 +36,7 @@ public class VendorInterfaceManager<T extends IInterface> {
     private final Object mLock = new Object();
     private volatile T mService;
     private boolean mConnecting;
+    private long mConnectGeneration;
 
     private final IBinder.DeathRecipient mDeathRecipient = new IBinder.DeathRecipient() {
         @Override
@@ -105,6 +108,7 @@ public class VendorInterfaceManager<T extends IInterface> {
     }
 
     private void scheduleAsyncConnect() {
+        final long generation;
         synchronized (mLock) {
             if (mService != null || mConnecting) {
                 return;
@@ -113,20 +117,45 @@ public class VendorInterfaceManager<T extends IInterface> {
                 return;
             }
             mConnecting = true;
+            generation = ++mConnectGeneration;
         }
 
         Thread t = new Thread(() -> {
+            long backoffMs = RECONNECT_INITIAL_BACKOFF_MS;
             try {
-                Log.i(TAG, mInterfaceName + ": Waiting for declared service");
-                IBinder binder = ServiceManager.waitForDeclaredService(mInterfaceName);
-                if (binder != null) {
-                    attachBinder(binder);
+                while (true) {
+                    try {
+                        Log.i(TAG, mInterfaceName + ": Waiting for declared service");
+                        IBinder binder = ServiceManager.waitForDeclaredService(mInterfaceName);
+                        if (binder != null && attachBinder(binder)) {
+                            return;
+                        }
+                        Log.w(TAG, mInterfaceName + ": Failed to attach binder, retrying in "
+                                + backoffMs + "ms");
+                    } catch (Throwable e) {
+                        Log.e(TAG, mInterfaceName + ": Failed waiting for service", e);
+                    }
+
+                    boolean stillDeclared = isDeclared();
+                    synchronized (mLock) {
+                        if (mService != null || !stillDeclared) {
+                            return;
+                        }
+                    }
+
+                    try {
+                        Thread.sleep(backoffMs);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                    backoffMs = Math.min(backoffMs * 2, RECONNECT_MAX_BACKOFF_MS);
                 }
-            } catch (Throwable e) {
-                Log.e(TAG, mInterfaceName + ": Failed waiting for service", e);
             } finally {
                 synchronized (mLock) {
-                    mConnecting = false;
+                    if (mConnectGeneration == generation) {
+                        mConnecting = false;
+                    }
                 }
             }
         }, "LosHalBind-" + mInterfaceName);
@@ -142,6 +171,7 @@ public class VendorInterfaceManager<T extends IInterface> {
 
         synchronized (mLock) {
             if (mService != null && mService.asBinder().isBinderAlive()) {
+                mConnecting = false;
                 return true;
             }
             try {
@@ -151,6 +181,7 @@ public class VendorInterfaceManager<T extends IInterface> {
                 return false;
             }
             mService = service;
+            mConnecting = false;
         }
 
         Log.i(TAG, mInterfaceName + ": Connected");

@@ -72,6 +72,8 @@ public class HealthInterfaceService extends LineageSystemService {
 
         if (!mFeatures.isEmpty()) {
             publishBinderService(LineageContextConstants.LINEAGE_HEALTH_INTERFACE, mService);
+        } else {
+            mHandlerThread.quitSafely();
         }
     }
 

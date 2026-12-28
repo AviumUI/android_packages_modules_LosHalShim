@@ -343,8 +343,19 @@ public class ChargingControlController extends LineageHealthFeature {
         }
     }
 
+    private void unregisterAlarmReceiverLocked() {
+        if (mAlarmBroadcastReceiver != null) {
+            try {
+                mContext.unregisterReceiver(mAlarmBroadcastReceiver);
+            } catch (IllegalArgumentException ignored) {
+            }
+            mAlarmBroadcastReceiver = null;
+        }
+    }
+
     protected synchronized void resetInternalState() {
         mIsControlCancelledOnce = false;
+        unregisterAlarmReceiverLocked();
         if (mCancelDisconnectReceiver != null) {
             try {
                 mContext.unregisterReceiver(mCancelDisconnectReceiver);
@@ -443,9 +454,11 @@ public class ChargingControlController extends LineageHealthFeature {
 
     protected synchronized void updateChargeControl() {
         if (mCurrentProvider == null) {
+            unregisterAlarmReceiverLocked();
             return;
         }
         if (!isEnabled() || mIsControlCancelledOnce || !mIsPowerConnected) {
+            unregisterAlarmReceiverLocked();
             mCurrentProvider.disable();
             if (mChargingNotification != null) {
                 mChargingNotification.cancel();
@@ -461,6 +474,7 @@ public class ChargingControlController extends LineageHealthFeature {
             if (provider != null) {
                 switchProvider(provider);
             } else {
+                unregisterAlarmReceiverLocked();
                 mCurrentProvider.disable();
                 if (mChargingNotification != null) {
                     mChargingNotification.cancel();
@@ -507,13 +521,7 @@ public class ChargingControlController extends LineageHealthFeature {
                         Context.RECEIVER_EXPORTED);
             }
         } else {
-            if (mAlarmBroadcastReceiver != null) {
-                try {
-                    mContext.unregisterReceiver(mAlarmBroadcastReceiver);
-                } catch (IllegalArgumentException ignored) {
-                }
-                mAlarmBroadcastReceiver = null;
-            }
+            unregisterAlarmReceiverLocked();
         }
     }
 
@@ -563,6 +571,7 @@ public class ChargingControlController extends LineageHealthFeature {
                     }
                     mBattReceiver = null;
                 }
+                unregisterAlarmReceiverLocked();
                 Log.i(TAG, "Disabled charging control, stop monitoring battery");
             }
         }
