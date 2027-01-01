@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2015-2016 The CyanogenMod Project
  * SPDX-FileCopyrightText: The LineageOS Project
+ * SPDX-FileCopyrightText: 2026 The AviumUI Project
  * SPDX-License-Identifier: Apache-2.0
  */
 package org.avium.loshalshim.hardware;
@@ -14,11 +15,15 @@ import android.util.ArrayMap;
 import android.util.Log;
 import android.util.Range;
 
+import androidx.annotation.Nullable;
+
 import com.android.internal.annotations.VisibleForTesting;
 
 import org.avium.loshalshim.app.LineageContextConstants;
-import org.avium.loshalshim.providers.LineageSettings;
 import org.avium.loshalshim.internal.hal.LosHalShimResources;
+import org.avium.loshalshim.internal.hidl.HidlLiveDisplayBridge;
+import org.avium.loshalshim.internal.hidl.HidlTouchBridge;
+import org.avium.loshalshim.providers.LineageSettings;
 
 import vendor.lineage.livedisplay.IAdaptiveBacklight;
 import vendor.lineage.livedisplay.IAntiFlicker;
@@ -184,6 +189,8 @@ public final class LineageHardwareManager {
     private final boolean mFilterDisplayModes;
 
     private final HashMap<Integer, IBinder> mAIDLMap = new HashMap<Integer, IBinder>();
+    private final HidlLiveDisplayBridge mHidlLiveDisplay = new HidlLiveDisplayBridge();
+    private final HidlTouchBridge mHidlTouch = new HidlTouchBridge();
 
     /**
      * @hide to prevent subclassing from outside of the framework
@@ -253,11 +260,50 @@ public final class LineageHardwareManager {
      * @return true if the feature is supported, false otherwise.
      */
     public boolean isSupported(int feature) {
-        return isSupportedAIDL(feature) || isSupportedHWC2(feature);
+        return isSupportedAIDL(feature) || isSupportedHIDL(feature) || isSupportedHWC2(feature);
     }
 
     private boolean isSupportedAIDL(int feature) {
         return getAIDLBinder(feature) != null;
+    }
+
+    private boolean isSupportedHIDL(int feature) {
+        switch (feature) {
+            case FEATURE_ADAPTIVE_BACKLIGHT:
+                return mHidlLiveDisplay.getAdaptiveBacklight() != null;
+            case FEATURE_ANTI_FLICKER:
+                return mHidlLiveDisplay.getAntiFlicker() != null;
+            case FEATURE_AUTO_CONTRAST:
+                return mHidlLiveDisplay.getAutoContrast() != null;
+            case FEATURE_COLOR_BALANCE:
+                return mHidlLiveDisplay.getColorBalance() != null;
+            case FEATURE_COLOR_ENHANCEMENT:
+                return mHidlLiveDisplay.getColorEnhancement() != null;
+            case FEATURE_DISPLAY_COLOR_CALIBRATION:
+                return mHidlLiveDisplay.getDisplayColorCalibration() != null;
+            case FEATURE_DISPLAY_MODES:
+                return mHidlLiveDisplay.getDisplayModes() != null;
+            case FEATURE_PICTURE_ADJUSTMENT:
+                return mHidlLiveDisplay.getPictureAdjustment() != null;
+            case FEATURE_READING_ENHANCEMENT:
+                return mHidlLiveDisplay.getReadingEnhancement() != null;
+            case FEATURE_SUNLIGHT_ENHANCEMENT:
+                return mHidlLiveDisplay.getSunlightEnhancement() != null;
+            case FEATURE_HIGH_TOUCH_POLLING_RATE:
+                return mHidlTouch.getHighTouchPollingRate() != null;
+            case FEATURE_HIGH_TOUCH_SENSITIVITY:
+                return mHidlTouch.getGloveMode() != null;
+            case FEATURE_KEY_DISABLE:
+                return mHidlTouch.getKeyDisabler() != null;
+            case FEATURE_KEY_SWAP:
+                return mHidlTouch.getKeySwapper() != null;
+            case FEATURE_TOUCH_HOVERING:
+                return mHidlTouch.getStylusMode() != null;
+            case FEATURE_TOUCHSCREEN_GESTURES:
+                return mHidlTouch.getTouchscreenGesture() != null;
+            default:
+                return false;
+        }
     }
 
     private IBinder getAIDLBinder(int feature) {
@@ -380,6 +426,159 @@ public final class LineageHardwareManager {
 
         return false;
     }
+
+    @Nullable
+    private Boolean getBooleanHidl(int feature) throws RemoteException {
+        switch (feature) {
+            case FEATURE_ADAPTIVE_BACKLIGHT: {
+                IAdaptiveBacklight hal = mHidlLiveDisplay.getAdaptiveBacklight();
+                return hal != null ? hal.getEnabled() : null;
+            }
+            case FEATURE_ANTI_FLICKER: {
+                IAntiFlicker hal = mHidlLiveDisplay.getAntiFlicker();
+                return hal != null ? hal.getEnabled() : null;
+            }
+            case FEATURE_AUTO_CONTRAST: {
+                IAutoContrast hal = mHidlLiveDisplay.getAutoContrast();
+                return hal != null ? hal.getEnabled() : null;
+            }
+            case FEATURE_COLOR_ENHANCEMENT: {
+                IColorEnhancement hal = mHidlLiveDisplay.getColorEnhancement();
+                return hal != null ? hal.getEnabled() : null;
+            }
+            case FEATURE_READING_ENHANCEMENT: {
+                IReadingEnhancement hal = mHidlLiveDisplay.getReadingEnhancement();
+                return hal != null ? hal.getEnabled() : null;
+            }
+            case FEATURE_SUNLIGHT_ENHANCEMENT: {
+                ISunlightEnhancement hal = mHidlLiveDisplay.getSunlightEnhancement();
+                return hal != null ? hal.getEnabled() : null;
+            }
+            case FEATURE_HIGH_TOUCH_POLLING_RATE: {
+                IHighTouchPollingRate hal = mHidlTouch.getHighTouchPollingRate();
+                return hal != null ? hal.getEnabled() : null;
+            }
+            case FEATURE_HIGH_TOUCH_SENSITIVITY: {
+                IGloveMode hal = mHidlTouch.getGloveMode();
+                return hal != null ? hal.getEnabled() : null;
+            }
+            case FEATURE_KEY_DISABLE: {
+                IKeyDisabler hal = mHidlTouch.getKeyDisabler();
+                return hal != null ? hal.getEnabled() : null;
+            }
+            case FEATURE_KEY_SWAP: {
+                IKeySwapper hal = mHidlTouch.getKeySwapper();
+                return hal != null ? hal.getEnabled() : null;
+            }
+            case FEATURE_TOUCH_HOVERING: {
+                IStylusMode hal = mHidlTouch.getStylusMode();
+                return hal != null ? hal.getEnabled() : null;
+            }
+            default:
+                return null;
+        }
+    }
+
+    private boolean setBooleanHidl(int feature, boolean enable) throws RemoteException {
+        switch (feature) {
+            case FEATURE_ADAPTIVE_BACKLIGHT: {
+                IAdaptiveBacklight hal = mHidlLiveDisplay.getAdaptiveBacklight();
+                if (hal == null) return false;
+                hal.setEnabled(enable);
+                return true;
+            }
+            case FEATURE_ANTI_FLICKER: {
+                IAntiFlicker hal = mHidlLiveDisplay.getAntiFlicker();
+                if (hal == null) return false;
+                hal.setEnabled(enable);
+                return true;
+            }
+            case FEATURE_AUTO_CONTRAST: {
+                IAutoContrast hal = mHidlLiveDisplay.getAutoContrast();
+                if (hal == null) return false;
+                hal.setEnabled(enable);
+                return true;
+            }
+            case FEATURE_COLOR_ENHANCEMENT: {
+                IColorEnhancement hal = mHidlLiveDisplay.getColorEnhancement();
+                if (hal == null) return false;
+                hal.setEnabled(enable);
+                return true;
+            }
+            case FEATURE_READING_ENHANCEMENT: {
+                IReadingEnhancement hal = mHidlLiveDisplay.getReadingEnhancement();
+                if (hal == null) return false;
+                hal.setEnabled(enable);
+                return true;
+            }
+            case FEATURE_SUNLIGHT_ENHANCEMENT: {
+                ISunlightEnhancement hal = mHidlLiveDisplay.getSunlightEnhancement();
+                if (hal == null) return false;
+                hal.setEnabled(enable);
+                return true;
+            }
+            case FEATURE_HIGH_TOUCH_POLLING_RATE: {
+                IHighTouchPollingRate hal = mHidlTouch.getHighTouchPollingRate();
+                if (hal == null) return false;
+                hal.setEnabled(enable);
+                return true;
+            }
+            case FEATURE_HIGH_TOUCH_SENSITIVITY: {
+                IGloveMode hal = mHidlTouch.getGloveMode();
+                if (hal == null) return false;
+                hal.setEnabled(enable);
+                return true;
+            }
+            case FEATURE_KEY_DISABLE: {
+                IKeyDisabler hal = mHidlTouch.getKeyDisabler();
+                if (hal == null) return false;
+                hal.setEnabled(enable);
+                return true;
+            }
+            case FEATURE_KEY_SWAP: {
+                IKeySwapper hal = mHidlTouch.getKeySwapper();
+                if (hal == null) return false;
+                hal.setEnabled(enable);
+                return true;
+            }
+            case FEATURE_TOUCH_HOVERING: {
+                IStylusMode hal = mHidlTouch.getStylusMode();
+                if (hal == null) return false;
+                hal.setEnabled(enable);
+                return true;
+            }
+            default:
+                return false;
+        }
+    }
+
+    private void persistBooleanFeature(int feature, boolean enable) {
+        final String key;
+        switch (feature) {
+            case FEATURE_HIGH_TOUCH_POLLING_RATE:
+                key = LineageSettings.System.HIGH_TOUCH_POLLING_RATE_ENABLE;
+                break;
+            case FEATURE_HIGH_TOUCH_SENSITIVITY:
+                key = LineageSettings.System.HIGH_TOUCH_SENSITIVITY_ENABLE;
+                break;
+            case FEATURE_KEY_DISABLE:
+                key = LineageSettings.System.FORCE_SHOW_NAVBAR;
+                break;
+            case FEATURE_KEY_SWAP:
+                key = LineageSettings.System.SWAP_CAPACITIVE_KEYS;
+                break;
+            case FEATURE_READING_ENHANCEMENT:
+                key = LineageSettings.System.DISPLAY_READING_MODE;
+                break;
+            case FEATURE_TOUCH_HOVERING:
+                key = LineageSettings.System.FEATURE_TOUCH_HOVERING;
+                break;
+            default:
+                return;
+        }
+        LineageSettings.System.putInt(mContext.getContentResolver(), key, enable ? 1 : 0);
+    }
+
     /**
      * Determine if the given feature is enabled or disabled.
      *
@@ -421,7 +620,12 @@ public final class LineageHardwareManager {
                     case FEATURE_TOUCH_HOVERING:
                         return IStylusMode.Stub.asInterface(b).getEnabled();
                 }
-            } else if (checkService()) {
+            }
+            Boolean hidlValue = getBooleanHidl(feature);
+            if (hidlValue != null) {
+                return hidlValue;
+            }
+            if (checkService()) {
                 return sService.get(feature);
             }
         } catch (DeadObjectException e) {
@@ -437,7 +641,7 @@ public final class LineageHardwareManager {
      * Only used for features which have simple enable/disable controls.
      *
      * @param feature the Lineage Hardware feature to set
-     * @param enable true to enable, false to disale
+     * @param enable true to enable, false to disable
      *
      * @return true if the feature is enabled, false otherwise.
      */
@@ -464,51 +668,37 @@ public final class LineageHardwareManager {
                         break;
                     case FEATURE_HIGH_TOUCH_POLLING_RATE:
                         IHighTouchPollingRate.Stub.asInterface(b).setEnabled(enable);
-                        LineageSettings.System.putInt(mContext.getContentResolver(),
-                                LineageSettings.System.HIGH_TOUCH_POLLING_RATE_ENABLE,
-                                enable ? 1 : 0);
                         break;
                     case FEATURE_HIGH_TOUCH_SENSITIVITY:
                         IGloveMode.Stub.asInterface(b).setEnabled(enable);
-                        LineageSettings.System.putInt(mContext.getContentResolver(),
-                                LineageSettings.System.HIGH_TOUCH_SENSITIVITY_ENABLE,
-                                enable ? 1 : 0);
                         break;
                     case FEATURE_KEY_DISABLE:
                         IKeyDisabler.Stub.asInterface(b).setEnabled(enable);
-                        LineageSettings.System.putInt(mContext.getContentResolver(),
-                                LineageSettings.System.FORCE_SHOW_NAVBAR,
-                                enable ? 1 : 0);
                         break;
                     case FEATURE_KEY_SWAP:
                         IKeySwapper.Stub.asInterface(b).setEnabled(enable);
-                        LineageSettings.System.putInt(mContext.getContentResolver(),
-                                LineageSettings.System.SWAP_CAPACITIVE_KEYS,
-                                enable ? 1 : 0);
                         break;
                     case FEATURE_READING_ENHANCEMENT:
                         IReadingEnhancement.Stub.asInterface(b).setEnabled(enable);
-                        LineageSettings.System.putInt(mContext.getContentResolver(),
-                                LineageSettings.System.DISPLAY_READING_MODE,
-                                enable ? 1 : 0);
                         break;
                     case FEATURE_SUNLIGHT_ENHANCEMENT:
                         ISunlightEnhancement.Stub.asInterface(b).setEnabled(enable);
                         break;
                     case FEATURE_TOUCH_HOVERING:
                         IStylusMode.Stub.asInterface(b).setEnabled(enable);
-                        LineageSettings.System.putInt(mContext.getContentResolver(),
-                                LineageSettings.System.FEATURE_TOUCH_HOVERING,
-                                enable ? 1 : 0);
                         break;
                 }
+                persistBooleanFeature(feature, enable);
                 return true;
-            } else if (checkService()) {
+            }
+            if (setBooleanHidl(feature, enable)) {
+                persistBooleanFeature(feature, enable);
+                return true;
+            }
+            if (checkService()) {
                 boolean ok = sService.set(feature, enable);
                 if (ok && feature == FEATURE_READING_ENHANCEMENT) {
-                    LineageSettings.System.putInt(mContext.getContentResolver(),
-                            LineageSettings.System.DISPLAY_READING_MODE,
-                            enable ? 1 : 0);
+                    persistBooleanFeature(feature, enable);
                 }
                 return ok;
             }
@@ -554,6 +744,10 @@ public final class LineageHardwareManager {
             if (b != null) {
                 return IDisplayColorCalibration.Stub.asInterface(b).getCalibration();
             }
+            IDisplayColorCalibration hidl = mHidlLiveDisplay.getDisplayColorCalibration();
+            if (hidl != null) {
+                return hidl.getCalibration();
+            }
             if (checkService()) {
                 return sService.getDisplayColorCalibration();
             }
@@ -590,6 +784,14 @@ public final class LineageHardwareManager {
                 return 0;
             }
         }
+        IDisplayColorCalibration hidl = mHidlLiveDisplay.getDisplayColorCalibration();
+        if (hidl != null) {
+            try {
+                return hidl.getMinValue();
+            } catch (RemoteException | RuntimeException e) {
+                return 0;
+            }
+        }
 
         return getArrayValue(getDisplayColorCalibrationArray(), COLOR_CALIBRATION_MIN_INDEX, 0);
     }
@@ -605,6 +807,14 @@ public final class LineageHardwareManager {
             } catch (DeadObjectException e) {
                 invalidateAIDLBinder(FEATURE_DISPLAY_COLOR_CALIBRATION, b);
                 return 0;
+            } catch (RemoteException | RuntimeException e) {
+                return 0;
+            }
+        }
+        IDisplayColorCalibration hidl = mHidlLiveDisplay.getDisplayColorCalibration();
+        if (hidl != null) {
+            try {
+                return hidl.getMaxValue();
             } catch (RemoteException | RuntimeException e) {
                 return 0;
             }
@@ -629,6 +839,11 @@ public final class LineageHardwareManager {
                 IDisplayColorCalibration.Stub.asInterface(b).setCalibration(rgb);
                 return true;
             }
+            IDisplayColorCalibration hidl = mHidlLiveDisplay.getDisplayColorCalibration();
+            if (hidl != null) {
+                hidl.setCalibration(rgb);
+                return true;
+            }
             if (checkService()) {
                 return sService.setDisplayColorCalibration(rgb);
             }
@@ -649,23 +864,27 @@ public final class LineageHardwareManager {
             if (b != null) {
                 modes = AIDLHelper.fromAIDLModes(
                         IDisplayModes.Stub.asInterface(b).getDisplayModes());
+            } else {
+                IDisplayModes hidl = mHidlLiveDisplay.getDisplayModes();
+                if (hidl != null) {
+                    modes = AIDLHelper.fromAIDLModes(hidl.getDisplayModes());
+                }
             }
         } catch (DeadObjectException e) {
             if (b != null) invalidateAIDLBinder(FEATURE_DISPLAY_MODES, b);
         } catch (RemoteException | RuntimeException e) {
-        } finally {
-            if (modes == null) {
-                return null;
-            }
-            final ArrayList<DisplayMode> remapped = new ArrayList<DisplayMode>();
-            for (DisplayMode mode : modes) {
-                DisplayMode r = remapDisplayMode(mode);
-                if (r != null) {
-                    remapped.add(r);
-                }
-            }
-            return remapped.toArray(new DisplayMode[0]);
         }
+        if (modes == null) {
+            return null;
+        }
+        final ArrayList<DisplayMode> remapped = new ArrayList<DisplayMode>();
+        for (DisplayMode mode : modes) {
+            DisplayMode r = remapDisplayMode(mode);
+            if (r != null) {
+                remapped.add(r);
+            }
+        }
+        return remapped.toArray(new DisplayMode[0]);
     }
 
     /**
@@ -678,13 +897,17 @@ public final class LineageHardwareManager {
             if (b != null) {
                 mode = AIDLHelper.fromAIDLMode(
                         IDisplayModes.Stub.asInterface(b).getCurrentDisplayMode());
+            } else {
+                IDisplayModes hidl = mHidlLiveDisplay.getDisplayModes();
+                if (hidl != null) {
+                    mode = AIDLHelper.fromAIDLMode(hidl.getCurrentDisplayMode());
+                }
             }
         } catch (DeadObjectException e) {
             if (b != null) invalidateAIDLBinder(FEATURE_DISPLAY_MODES, b);
         } catch (RemoteException | RuntimeException e) {
-        } finally {
-            return mode != null ? remapDisplayMode(mode) : null;
         }
+        return mode != null ? remapDisplayMode(mode) : null;
     }
 
     /**
@@ -697,13 +920,17 @@ public final class LineageHardwareManager {
             if (b != null) {
                 mode = AIDLHelper.fromAIDLMode(
                         IDisplayModes.Stub.asInterface(b).getDefaultDisplayMode());
+            } else {
+                IDisplayModes hidl = mHidlLiveDisplay.getDisplayModes();
+                if (hidl != null) {
+                    mode = AIDLHelper.fromAIDLMode(hidl.getDefaultDisplayMode());
+                }
             }
         } catch (DeadObjectException e) {
             if (b != null) invalidateAIDLBinder(FEATURE_DISPLAY_MODES, b);
         } catch (RemoteException | RuntimeException e) {
-        } finally {
-            return mode != null ? remapDisplayMode(mode) : null;
         }
+        return mode != null ? remapDisplayMode(mode) : null;
     }
 
     /**
@@ -715,6 +942,11 @@ public final class LineageHardwareManager {
         try {
             if (b != null) {
                 IDisplayModes.Stub.asInterface(b).setDisplayMode(mode.id, makeDefault);
+                return true;
+            }
+            IDisplayModes hidl = mHidlLiveDisplay.getDisplayModes();
+            if (hidl != null) {
+                hidl.setDisplayMode(mode.id, makeDefault);
                 return true;
             }
         } catch (DeadObjectException e) {
@@ -747,6 +979,10 @@ public final class LineageHardwareManager {
                 return AIDLHelper.fromAIDLRange(
                         IColorBalance.Stub.asInterface(b).getColorBalanceRange());
             }
+            IColorBalance hidl = mHidlLiveDisplay.getColorBalance();
+            if (hidl != null) {
+                return AIDLHelper.fromAIDLRange(hidl.getColorBalanceRange());
+            }
         } catch (DeadObjectException e) {
             if (b != null) invalidateAIDLBinder(FEATURE_COLOR_BALANCE, b);
         } catch (RemoteException | RuntimeException e) {
@@ -762,6 +998,10 @@ public final class LineageHardwareManager {
         try {
             if (b != null) {
                 return IColorBalance.Stub.asInterface(b).getColorBalance();
+            }
+            IColorBalance hidl = mHidlLiveDisplay.getColorBalance();
+            if (hidl != null) {
+                return hidl.getColorBalance();
             }
         } catch (DeadObjectException e) {
             if (b != null) invalidateAIDLBinder(FEATURE_COLOR_BALANCE, b);
@@ -784,6 +1024,11 @@ public final class LineageHardwareManager {
                 IColorBalance.Stub.asInterface(b).setColorBalance(value);
                 return true;
             }
+            IColorBalance hidl = mHidlLiveDisplay.getColorBalance();
+            if (hidl != null) {
+                hidl.setColorBalance(value);
+                return true;
+            }
         } catch (DeadObjectException e) {
             if (b != null) invalidateAIDLBinder(FEATURE_COLOR_BALANCE, b);
         } catch (RemoteException | RuntimeException e) {
@@ -803,6 +1048,10 @@ public final class LineageHardwareManager {
                 return AIDLHelper.fromAIDLHSIC(
                         IPictureAdjustment.Stub.asInterface(b).getPictureAdjustment());
             }
+            IPictureAdjustment hidl = mHidlLiveDisplay.getPictureAdjustment();
+            if (hidl != null) {
+                return AIDLHelper.fromAIDLHSIC(hidl.getPictureAdjustment());
+            }
         } catch (DeadObjectException e) {
             if (b != null) invalidateAIDLBinder(FEATURE_PICTURE_ADJUSTMENT, b);
         } catch (RemoteException | RuntimeException e) {
@@ -821,6 +1070,10 @@ public final class LineageHardwareManager {
             if (b != null) {
                 return AIDLHelper.fromAIDLHSIC(
                         IPictureAdjustment.Stub.asInterface(b).getDefaultPictureAdjustment());
+            }
+            IPictureAdjustment hidl = mHidlLiveDisplay.getPictureAdjustment();
+            if (hidl != null) {
+                return AIDLHelper.fromAIDLHSIC(hidl.getDefaultPictureAdjustment());
             }
         } catch (DeadObjectException e) {
             if (b != null) invalidateAIDLBinder(FEATURE_PICTURE_ADJUSTMENT, b);
@@ -844,6 +1097,11 @@ public final class LineageHardwareManager {
                         .setPictureAdjustment(AIDLHelper.toAIDLHSIC(hsic));
                 return true;
             }
+            IPictureAdjustment hidl = mHidlLiveDisplay.getPictureAdjustment();
+            if (hidl != null) {
+                hidl.setPictureAdjustment(AIDLHelper.toAIDLHSIC(hsic));
+                return true;
+            }
         } catch (DeadObjectException e) {
             if (b != null) invalidateAIDLBinder(FEATURE_PICTURE_ADJUSTMENT, b);
         } catch (RemoteException | RuntimeException e) {
@@ -859,8 +1117,10 @@ public final class LineageHardwareManager {
     public List<Range<Float>> getPictureAdjustmentRanges() {
         IBinder b = getAIDLBinder(FEATURE_PICTURE_ADJUSTMENT);
         try {
-            if (b != null) {
-                IPictureAdjustment pictureAdjustment = IPictureAdjustment.Stub.asInterface(b);
+            IPictureAdjustment pictureAdjustment = b != null
+                    ? IPictureAdjustment.Stub.asInterface(b)
+                    : mHidlLiveDisplay.getPictureAdjustment();
+            if (pictureAdjustment != null) {
                 return Arrays.asList(
                         AIDLHelper.fromAIDLRange(pictureAdjustment.getHueRange()),
                         AIDLHelper.fromAIDLRange(pictureAdjustment.getSaturationRange()),
@@ -881,9 +1141,11 @@ public final class LineageHardwareManager {
     public TouchscreenGesture[] getTouchscreenGestures() {
         IBinder b = getAIDLBinder(FEATURE_TOUCHSCREEN_GESTURES);
         try {
-            if (b != null) {
-                return AIDLHelper.fromAIDLGestures(
-                        ITouchscreenGesture.Stub.asInterface(b).getSupportedGestures());
+            ITouchscreenGesture hal = b != null
+                    ? ITouchscreenGesture.Stub.asInterface(b)
+                    : mHidlTouch.getTouchscreenGesture();
+            if (hal != null) {
+                return AIDLHelper.fromAIDLGestures(hal.getSupportedGestures());
             }
         } catch (DeadObjectException e) {
             if (b != null) invalidateAIDLBinder(FEATURE_TOUCHSCREEN_GESTURES, b);
@@ -900,9 +1162,11 @@ public final class LineageHardwareManager {
         if (gesture == null) return false;
         IBinder b = getAIDLBinder(FEATURE_TOUCHSCREEN_GESTURES);
         try {
-            if (b != null) {
-                ITouchscreenGesture.Stub.asInterface(b)
-                        .setGestureEnabled(AIDLHelper.toAIDLGesture(gesture), state);
+            ITouchscreenGesture hal = b != null
+                    ? ITouchscreenGesture.Stub.asInterface(b)
+                    : mHidlTouch.getTouchscreenGesture();
+            if (hal != null) {
+                hal.setGestureEnabled(AIDLHelper.toAIDLGesture(gesture), state);
                 LineageSettings.System.putInt(mContext.getContentResolver(),
                         LineageSettings.System.TOUCHSCREEN_GESTURE_PREFIX + gesture.id,
                         state ? 1 : 0);
@@ -928,3 +1192,4 @@ public final class LineageHardwareManager {
     }
 
 }
+

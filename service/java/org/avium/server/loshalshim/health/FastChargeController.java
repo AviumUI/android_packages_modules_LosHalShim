@@ -12,12 +12,15 @@ import android.os.Handler;
 import android.os.RemoteException;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
+
 import com.android.internal.util.ArrayUtils;
 
 import org.avium.loshalshim.internal.hal.LosHalShimResources;
 import org.avium.loshalshim.providers.LineageSettings;
 import org.avium.server.loshalshim.common.LosHalShimUiController;
 import org.avium.server.loshalshim.common.VendorInterfaceManager;
+import org.avium.server.loshalshim.hidl.HidlFastChargeBridge;
 
 import vendor.lineage.health.FastChargeMode;
 import vendor.lineage.health.IFastCharge;
@@ -29,6 +32,7 @@ import java.util.stream.Stream;
 public class FastChargeController extends LineageHealthFeature {
     private final int[] mChargingSpeedValues;
     private final VendorInterfaceManager<IFastCharge> mHalManager;
+    private final HidlFastChargeBridge mHidlBridge;
     private volatile boolean mStarted = false;
 
     private final Uri MODE_URI = LineageSettings.System.getUriFor(
@@ -54,21 +58,37 @@ public class FastChargeController extends LineageHealthFeature {
                     }
                 },
                 () -> Log.w(TAG, "vendor.lineage.health.IFastCharge died"));
+        mHidlBridge = new HidlFastChargeBridge(
+                () -> Log.w(TAG, "vendor.lineage.fastcharge@1.0::IFastCharge died"));
 
         if (mHalManager.isDeclared()) {
             mHalManager.start();
+        } else if (mHidlBridge.isAvailable()) {
+            Log.i(TAG, "Using legacy HIDL vendor.lineage.fastcharge@1.0::IFastCharge");
         } else {
-            Log.i(TAG, "Lineage Health IFastCharge HAL not declared");
+            Log.i(TAG, "Lineage Health IFastCharge HAL (AIDL/HIDL) not available");
         }
     }
 
+    @Nullable
+    private IFastCharge getHal() {
+        IFastCharge aidl = mHalManager.getInterface();
+        if (aidl != null) {
+            return aidl;
+        }
+        if (!mHalManager.isDeclared() && mHidlBridge.isAvailable()) {
+            return mHidlBridge;
+        }
+        return null;
+    }
+
     public boolean isDeclared() {
-        return mHalManager.isDeclared();
+        return mHalManager.isDeclared() || mHidlBridge.isAvailable();
     }
 
     @Override
     public boolean isSupported() {
-        IFastCharge hal = mHalManager.getInterface();
+        IFastCharge hal = getHal();
         if (hal == null) {
             return false;
         }
@@ -80,7 +100,7 @@ public class FastChargeController extends LineageHealthFeature {
     }
 
     public int[] getSupportedFastChargeModes() {
-        IFastCharge hal = mHalManager.getInterface();
+        IFastCharge hal = getHal();
         if (hal == null) {
             return new int[0];
         }
@@ -121,7 +141,7 @@ public class FastChargeController extends LineageHealthFeature {
     @Override
     public void onStart() {
         mStarted = true;
-        if (!mHalManager.isDeclared()) {
+        if (!isDeclared()) {
             return;
         }
 
@@ -132,7 +152,7 @@ public class FastChargeController extends LineageHealthFeature {
     }
 
     private void handleSettingChange() {
-        IFastCharge hal = mHalManager.getInterface();
+        IFastCharge hal = getHal();
         if (hal == null || !isSupported()) {
             return;
         }
@@ -152,8 +172,10 @@ public class FastChargeController extends LineageHealthFeature {
     public void dump(PrintWriter pw) {
         pw.println();
         pw.println("FastChargeController Configuration:");
-        pw.println("  HAL declared: " + mHalManager.isDeclared());
-        pw.println("  HAL available: " + mHalManager.isAvailable());
+        pw.println("  AIDL HAL declared: " + mHalManager.isDeclared());
+        pw.println("  AIDL HAL available: " + mHalManager.isAvailable());
+        pw.println("  HIDL HAL available: "
+                + (!mHalManager.isDeclared() && mHidlBridge.isAvailable()));
         pw.println("  Supported: " + isSupported());
         pw.println("  Mode: " + getFastChargeMode());
         pw.println();

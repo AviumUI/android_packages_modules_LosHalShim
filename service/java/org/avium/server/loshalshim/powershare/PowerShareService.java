@@ -12,6 +12,8 @@ import android.os.RemoteException;
 import android.os.UserHandle;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
+
 import org.avium.loshalshim.app.LineageContextConstants;
 import org.avium.loshalshim.internal.hal.LosHalShimResources;
 import org.avium.loshalshim.powershare.IPowerShareService;
@@ -20,6 +22,7 @@ import org.avium.server.loshalshim.LineageSystemService;
 import org.avium.server.loshalshim.common.LosHalShimSettingsStore;
 import org.avium.server.loshalshim.common.LosHalShimUiController;
 import org.avium.server.loshalshim.common.VendorInterfaceManager;
+import org.avium.server.loshalshim.hidl.HidlPowerShareBridge;
 
 import vendor.lineage.powershare.IPowerShare;
 
@@ -27,26 +30,45 @@ import java.io.FileDescriptor;
 import java.io.PrintWriter;
 
 /**
- * System service wrapping {@code vendor.lineage.powershare.IPowerShare/default}.
+ * System service wrapping {@code vendor.lineage.powershare.IPowerShare/default}
+ * with fallback to legacy HIDL {@code vendor.lineage.powershare@1.0::IPowerShare}.
  */
 public class PowerShareService extends LineageSystemService {
     private static final String TAG = "PowerShareService";
 
     private final Context mContext;
     private final VendorInterfaceManager<IPowerShare> mHalManager;
+    private final HidlPowerShareBridge mHidlBridge;
     private volatile boolean mBootCompleted = false;
+
+    @Nullable
+    private IPowerShare getHal() {
+        IPowerShare aidl = mHalManager.getInterface();
+        if (aidl != null) {
+            return aidl;
+        }
+        if (!mHalManager.isDeclared() && mHidlBridge.isAvailable()) {
+            return mHidlBridge;
+        }
+        return null;
+    }
+
+    private boolean isHalAvailable() {
+        return mHalManager.isAvailable()
+                || (!mHalManager.isDeclared() && mHidlBridge.isAvailable());
+    }
 
     private final IBinder mService = new IPowerShareService.Stub() {
         @Override
         public boolean isSupported() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            return mHalManager.isAvailable();
+            return isHalAvailable();
         }
 
         @Override
         public boolean isEnabled() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            IPowerShare hal = mHalManager.getInterface();
+            IPowerShare hal = getHal();
             if (hal == null) return false;
             try {
                 return hal.isEnabled();
@@ -61,7 +83,7 @@ public class PowerShareService extends LineageSystemService {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(
                     org.avium.loshalshim.Manifest.permission.HARDWARE_ABSTRACTION_ACCESS, TAG);
-            IPowerShare hal = mHalManager.getInterface();
+            IPowerShare hal = getHal();
             if (hal == null) return false;
             try {
                 hal.setEnabled(enable);
@@ -75,7 +97,7 @@ public class PowerShareService extends LineageSystemService {
         @Override
         public int getMinBattery() {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
-            IPowerShare hal = mHalManager.getInterface();
+            IPowerShare hal = getHal();
             if (hal == null) return 0;
             try {
                 return hal.getMinBattery();
@@ -90,7 +112,7 @@ public class PowerShareService extends LineageSystemService {
             LosHalShimResources.enforcePrivilegedCaller(mContext, TAG);
             mContext.enforceCallingOrSelfPermission(
                     org.avium.loshalshim.Manifest.permission.HARDWARE_ABSTRACTION_ACCESS, TAG);
-            IPowerShare hal = mHalManager.getInterface();
+            IPowerShare hal = getHal();
             if (hal == null) return 0;
             int clamped = Math.max(0, Math.min(100, minBattery));
             try {
@@ -110,9 +132,11 @@ public class PowerShareService extends LineageSystemService {
         protected void dump(FileDescriptor fd, PrintWriter pw, String[] args) {
             mContext.enforceCallingOrSelfPermission(Manifest.permission.DUMP, TAG);
             pw.println("LosHalShim PowerShare service status:");
-            pw.println("  HAL declared: " + mHalManager.isDeclared());
-            pw.println("  HAL available: " + mHalManager.isAvailable());
-            IPowerShare hal = mHalManager.getInterface();
+            pw.println("  AIDL HAL declared: " + mHalManager.isDeclared());
+            pw.println("  AIDL HAL available: " + mHalManager.isAvailable());
+            pw.println("  HIDL HAL available: "
+                    + (!mHalManager.isDeclared() && mHidlBridge.isAvailable()));
+            IPowerShare hal = getHal();
             if (hal != null) {
                 try {
                     pw.println("  Enabled: " + hal.isEnabled());
@@ -138,6 +162,8 @@ public class PowerShareService extends LineageSystemService {
                     }
                 },
                 () -> Log.w(TAG, "vendor.lineage.powershare.IPowerShare died"));
+        mHidlBridge = new HidlPowerShareBridge(
+                () -> Log.w(TAG, "vendor.lineage.powershare@1.0::IPowerShare died"));
     }
 
     private void restoreMinBattery(IPowerShare hal) {
@@ -160,11 +186,17 @@ public class PowerShareService extends LineageSystemService {
 
     @Override
     public void onStart() {
-        if (mHalManager.isDeclared()) {
-            mHalManager.start();
+        final boolean aidlDeclared = mHalManager.isDeclared();
+        final boolean hidlAvailable = !aidlDeclared && mHidlBridge.isAvailable();
+        if (aidlDeclared || hidlAvailable) {
+            if (aidlDeclared) {
+                mHalManager.start();
+            } else {
+                Log.i(TAG, "Using legacy HIDL vendor.lineage.powershare@1.0::IPowerShare");
+            }
             publishBinderService(LineageContextConstants.LINEAGE_POWERSHARE_SERVICE, mService);
         } else {
-            Log.i(TAG, "vendor.lineage.powershare.IPowerShare not declared on device.");
+            Log.i(TAG, "vendor.lineage.powershare.IPowerShare (AIDL/HIDL) not available.");
         }
     }
 
@@ -172,7 +204,7 @@ public class PowerShareService extends LineageSystemService {
     public void onBootPhase(int phase) {
         if (phase == PHASE_BOOT_COMPLETED) {
             mBootCompleted = true;
-            restoreMinBattery(mHalManager.getInterface());
+            restoreMinBattery(getHal());
         }
     }
 }
