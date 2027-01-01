@@ -141,7 +141,38 @@ java_library {
         "//apex_available:platform",
         "com.avium.loshalshim",
     ],
-    visibility: ["//visibility:private"],
+    visibility: ["//packages/modules/LosHalShim:__subpackages__"],
+}
+
+// ===========================================================================
+// Hidden LineageOS Compatibility SDK Bridge (pure static Java libraries, NO APK)
+// ===========================================================================
+
+java_library {
+    name: "org.lineageos.platform",
+    srcs: [
+        "compat_sdk/java/**/*.java",
+    ],
+    static_libs: [
+        "org.avium.loshalshim",
+    ],
+    libs: [
+        "framework",
+        "androidx.annotation_annotation",
+    ],
+    sdk_version: "core_platform",
+    system_ext_specific: true,
+    visibility: ["//visibility:public"],
+}
+
+java_library {
+    name: "org.lineageos.platform.internal",
+    static_libs: [
+        "org.lineageos.platform",
+    ],
+    sdk_version: "core_platform",
+    system_ext_specific: true,
+    visibility: ["//visibility:public"],
 }
 
 // ===========================================================================
