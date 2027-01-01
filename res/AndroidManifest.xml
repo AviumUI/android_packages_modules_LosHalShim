@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The AviumUI Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.avium.loshalshim.res"
+    coreApp="true"
+    android:sharedUserId="android.uid.system"
+    android:sharedUserLabel="@string/loshalshim_system_label">
+
+    <application
+        android:process="system"
+        android:persistent="true"
+        android:hasCode="false"
+        android:label="@string/loshalshim_system_label"
+        android:allowBackup="false"
+        android:allowClearUserData="false"
+        android:killAfterRestore="false"
+        android:supportsRtl="true" />
+
+</manifest>

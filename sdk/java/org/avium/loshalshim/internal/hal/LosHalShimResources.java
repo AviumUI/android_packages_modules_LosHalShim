@@ -6,6 +6,8 @@
 package org.avium.loshalshim.internal.hal;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.content.res.Resources;
 import android.graphics.drawable.Icon;
 import android.os.Binder;
 import android.os.Process;
@@ -14,59 +16,25 @@ import android.util.Log;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Properties;
 
 /**
- * Self-contained HAL configuration and localization store requiring zero extra APK
- * or custom permissions in PackageManager. Device trees may optionally override
- * defaults via {@code /vendor/etc/loshalshim.properties} or {@code /odm/etc/loshalshim.properties}.
+ * Resolves LosHalShim configuration values, localized strings, and icons from the
+ * APEX-bundled {@code LosHalShimRes} resource APK ({@code org.avium.loshalshim.res})
+ * with full RRO overlay support. Device trees may also optionally override defaults
+ * with highest priority via {@code /vendor/etc/loshalshim.properties} or
+ * {@code /odm/etc/loshalshim.properties}.
  */
 public final class LosHalShimResources {
     private static final String TAG = "LosHalShimResources";
+    public static final String RES_PACKAGE = "org.avium.loshalshim.res";
     private static final String[] CONFIG_PATHS = {
         "/vendor/etc/loshalshim.properties",
         "/odm/etc/loshalshim.properties",
     };
 
     private static volatile Properties sConfigProps;
-
-    private static final Map<String, String> EN_STRINGS = new HashMap<>();
-    private static final Map<String, String> ZH_STRINGS = new HashMap<>();
-
-    static {
-        EN_STRINGS.put("live_display_title", "LiveDisplay");
-        EN_STRINGS.put("live_display_hint",
-                "LiveDisplay can help reduce eyestrain and help you sleep at night. Click here to try it out!");
-        EN_STRINGS.put("charging_control_notification_channel", "Charging control");
-        EN_STRINGS.put("charging_control_notification_title", "Charging control");
-        EN_STRINGS.put("charging_control_notification_cancel_once", "Cancel");
-        EN_STRINGS.put("charging_control_notification_content_limit",
-                "Battery will be charged to %1$d%%");
-        EN_STRINGS.put("charging_control_notification_content_limit_reached",
-                "Battery is charged to %1$d%%");
-        EN_STRINGS.put("charging_control_notification_content_target",
-                "Battery will be fully charged at %1$s");
-        EN_STRINGS.put("charging_control_notification_content_target_reached",
-                "Battery is charged");
-
-        ZH_STRINGS.put("live_display_title", "LiveDisplay");
-        ZH_STRINGS.put("live_display_hint",
-                "LiveDisplay 可以帮助减轻眼疲劳，并有助于您的夜间睡眠。点击此处尝试它！");
-        ZH_STRINGS.put("charging_control_notification_channel", "充电控制");
-        ZH_STRINGS.put("charging_control_notification_title", "充电控制");
-        ZH_STRINGS.put("charging_control_notification_cancel_once", "取消");
-        ZH_STRINGS.put("charging_control_notification_content_limit",
-                "电池将会被充电至 %1$d%%");
-        ZH_STRINGS.put("charging_control_notification_content_limit_reached",
-                "电池已充电 %1$d%%");
-        ZH_STRINGS.put("charging_control_notification_content_target",
-                "电池将在 %1$s 完全充满");
-        ZH_STRINGS.put("charging_control_notification_content_target_reached",
-                "电池已充满");
-    }
+    private static volatile Context sResContext;
 
     private LosHalShimResources() {
     }
@@ -104,10 +72,74 @@ public final class LosHalShimResources {
         return props;
     }
 
+    private static Context getResContext(Context hostContext) {
+        Context ctx = sResContext;
+        if (ctx != null || hostContext == null) {
+            return ctx;
+        }
+        synchronized (LosHalShimResources.class) {
+            ctx = sResContext;
+            if (ctx != null) {
+                return ctx;
+            }
+            final Context baseContext = hostContext.getApplicationContext() != null
+                    ? hostContext.getApplicationContext()
+                    : hostContext;
+            final long token = Binder.clearCallingIdentity();
+            try {
+                ctx = baseContext.createPackageContext(
+                        RES_PACKAGE, Context.CONTEXT_IGNORE_SECURITY);
+                sResContext = ctx;
+                return ctx;
+            } catch (PackageManager.NameNotFoundException | SecurityException e) {
+                Log.w(TAG, "Failed creating package context for " + RES_PACKAGE, e);
+                return null;
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
+        }
+    }
+
+    private static Resources resolveResources(
+            Context hostContext, String name, String type, int[] outResId) {
+        if (hostContext != null) {
+            final Resources hostRes = hostContext.getResources();
+            if (hostRes != null) {
+                final int id = hostRes.getIdentifier(name, type, RES_PACKAGE);
+                if (id != 0) {
+                    outResId[0] = id;
+                    return hostRes;
+                }
+            }
+            final Context resCtx = getResContext(hostContext);
+            if (resCtx != null) {
+                final Resources pkgRes = resCtx.getResources();
+                if (pkgRes != null) {
+                    final int id = pkgRes.getIdentifier(name, type, RES_PACKAGE);
+                    if (id != 0) {
+                        outResId[0] = id;
+                        return pkgRes;
+                    }
+                }
+            }
+        }
+        outResId[0] = 0;
+        return null;
+    }
+
     public static boolean getBoolean(Context hostContext, String name, boolean fallback) {
         String val = getProps().getProperty(name);
         if (val != null) {
             return Boolean.parseBoolean(val.trim());
+        }
+        final int[] resId = new int[1];
+        final Resources res = resolveResources(hostContext, name, "bool", resId);
+        if (res != null && resId[0] != 0) {
+            try {
+                return res.getBoolean(resId[0]);
+            } catch (Resources.NotFoundException e) {
+                Log.w(TAG, "Failed loading bool resource " + name, e);
+            }
         }
         return fallback;
     }
@@ -121,6 +153,15 @@ public final class LosHalShimResources {
                 Log.w(TAG, "Invalid int config " + name + "=" + val);
             }
         }
+        final int[] resId = new int[1];
+        final Resources res = resolveResources(hostContext, name, "integer", resId);
+        if (res != null && resId[0] != 0) {
+            try {
+                return res.getInteger(resId[0]);
+            } catch (Resources.NotFoundException e) {
+                Log.w(TAG, "Failed loading integer resource " + name, e);
+            }
+        }
         return fallback;
     }
 
@@ -129,9 +170,16 @@ public final class LosHalShimResources {
         if (val != null) {
             return val;
         }
-        boolean isZh = "zh".equalsIgnoreCase(Locale.getDefault().getLanguage());
-        String localized = (isZh ? ZH_STRINGS : EN_STRINGS).get(name);
-        return localized != null ? localized : fallback;
+        final int[] resId = new int[1];
+        final Resources res = resolveResources(hostContext, name, "string", resId);
+        if (res != null && resId[0] != 0) {
+            try {
+                return res.getString(resId[0]);
+            } catch (Resources.NotFoundException e) {
+                Log.w(TAG, "Failed loading string resource " + name, e);
+            }
+        }
+        return fallback;
     }
 
     public static String[] getStringArray(Context hostContext, String name, String[] fallback) {
@@ -143,13 +191,29 @@ public final class LosHalShimResources {
             }
             return trimmed.split(",");
         }
+        final int[] resId = new int[1];
+        final Resources res = resolveResources(hostContext, name, "array", resId);
+        if (res != null && resId[0] != 0) {
+            try {
+                return res.getStringArray(resId[0]);
+            } catch (Resources.NotFoundException e) {
+                Log.w(TAG, "Failed loading string-array resource " + name, e);
+            }
+        }
         return fallback;
     }
 
     public static Icon getIcon(Context hostContext, String name) {
-        int resId = "ic_charging_control".equals(name)
+        final int[] resId = new int[1];
+        final Resources res = resolveResources(hostContext, name, "drawable", resId);
+        if (res != null && resId[0] != 0) {
+            return Icon.createWithResource(RES_PACKAGE, resId[0]);
+        }
+        final int fallbackId = "ic_charging_control".equals(name)
                 ? android.R.drawable.ic_lock_idle_charging
                 : android.R.drawable.ic_menu_view;
-        return Icon.createWithResource(hostContext, resId);
+        return hostContext != null
+                ? Icon.createWithResource(hostContext, fallbackId)
+                : Icon.createWithResource("android", fallbackId);
     }
 }

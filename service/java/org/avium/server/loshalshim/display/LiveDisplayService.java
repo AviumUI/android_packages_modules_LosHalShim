@@ -25,6 +25,7 @@ import android.os.PowerManagerInternal;
 import android.os.PowerSaveState;
 import android.os.Process;
 import android.os.UserHandle;
+import android.util.Log;
 import android.view.Display;
 
 import com.android.server.LocalServices;
@@ -142,6 +143,11 @@ public class LiveDisplayService extends LineageSystemService {
     @Override
     public void onBootPhase(int phase) {
         if (phase == PHASE_BOOT_COMPLETED) {
+            if (!LosHalShimResources.getBoolean(mContext, "config_enableLiveDisplay", true)) {
+                Log.i(TAG, "LiveDisplay disabled via config_enableLiveDisplay");
+                mHandler.post(() -> LosHalShimUiController.syncAll(mContext));
+                return;
+            }
 
             mAwaitingNudge = getSunsetCounter() < 1;
 

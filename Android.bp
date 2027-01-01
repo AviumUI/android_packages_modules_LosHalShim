@@ -213,6 +213,34 @@ android_app {
     certificate: "platform",
 }
 
+android_app {
+    name: "LosHalShimRes",
+    use_resource_processor: false,
+    platform_apis: true,
+    certificate: "platform",
+    manifest: "res/AndroidManifest.xml",
+    enforce_uses_libs: false,
+    dex_preopt: {
+        enabled: false,
+    },
+    aaptflags: [
+        "--private-symbols",
+        "org.avium.loshalshim.res.internal",
+        "--no-auto-version",
+        "--auto-add-overlay",
+        "--allow-reserved-package-id",
+        "--package-id",
+        "63",
+    ],
+    resource_dirs: [
+        "res/res",
+    ],
+    export_package_resources: true,
+    apex_available: ["com.avium.loshalshim"],
+    system_ext_specific: true,
+    updatable: false,
+}
+
 apex {
     name: "com.avium.loshalshim",
     updatable: false,
@@ -226,6 +254,9 @@ apex {
     certificate: ":com.avium.loshalshim.certificate",
     systemserverclasspath_fragments: [
         "com.avium.loshalshim-systemserverclasspath-fragment",
+    ],
+    apps: [
+        "LosHalShimRes",
     ],
     required: [
         "LosHalShimSettings",

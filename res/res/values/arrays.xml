@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-FileCopyrightText: 2026 The AviumUI Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Fast charge -->
+    <string-array name="charging_speed_values" translatable="false">
+        <item>1</item> <!-- FastChargeMode.NONE -->
+        <item>2</item> <!-- FastChargeMode.FAST_CHARGE -->
+        <item>4</item> <!-- FastChargeMode.SUPER_FAST_CHARGE -->
+    </string-array>
+</resources>

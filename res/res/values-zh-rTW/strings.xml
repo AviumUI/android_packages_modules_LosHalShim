@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The AviumUI Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="loshalshim_system_label">Avium 硬體服務</string>
+
+    <!-- LiveDisplay -->
+    <string name="live_display_hint">LiveDisplay 可以幫助減輕眼睛疲勞，並有助於您的夜間睡眠。輕觸此處立即試用！</string>
+
+    <!-- Charging control -->
+    <string name="charging_control_notification_channel">充電控制</string>
+    <string name="charging_control_notification_title">充電控制</string>
+    <string name="charging_control_notification_cancel_once">取消</string>
+    <string name="charging_control_notification_content_limit">電池將充電至 %1$d%%</string>
+    <string name="charging_control_notification_content_limit_reached">電池已充電至 %1$d%%</string>
+    <string name="charging_control_notification_content_target">電池將於 %1$s 完全充滿</string>
+    <string name="charging_control_notification_content_target_reached">電池已充滿</string>
+</resources>
