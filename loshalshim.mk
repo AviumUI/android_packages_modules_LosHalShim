@@ -7,7 +7,8 @@
 PRODUCT_PACKAGES += \
     com.avium.loshalshim \
     LosHalShimSettings \
-    framework_compatibility_matrix.loshalshim.xml
+    framework_compatibility_matrix.loshalshim.xml \
+    org.lineageos.platform.xml
 
 PRODUCT_APEX_SYSTEM_SERVER_JARS += \
     com.avium.loshalshim:service-avium-loshalshim

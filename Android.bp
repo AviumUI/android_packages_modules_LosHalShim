@@ -116,6 +116,33 @@ java_library {
 }
 
 // ===========================================================================
+// Bridged org.lineageos.platform.internal.R & lineageos.platform.R Generator
+// ===========================================================================
+
+python_binary_host {
+    name: "loshalshim-gen-r",
+    main: "tools/gen_lineage_r.py",
+    srcs: ["tools/gen_lineage_r.py"],
+    visibility: ["//visibility:private"],
+}
+
+java_genrule {
+    name: "loshalshim-lineage-r-srcjar",
+    tools: [
+        "aapt2",
+        "loshalshim-gen-r",
+        "soong_zip",
+    ],
+    srcs: [":LosHalShimRes{.export-package.apk}"],
+    out: ["lineage-platform-r.srcjar"],
+    cmd: "rm -rf $(genDir)/src && mkdir -p $(genDir)/src && " +
+        "$(location loshalshim-gen-r) --aapt2 $(location aapt2) " +
+        "--apk $(in) --out-dir $(genDir)/src && " +
+        "$(location soong_zip) -jar -o $(out) -C $(genDir)/src -D $(genDir)/src",
+    visibility: ["//visibility:private"],
+}
+
+// ===========================================================================
 // Private Static Client SDK Library (linked strictly inside LosHalShim)
 // ===========================================================================
 
@@ -141,7 +168,62 @@ java_library {
         "//apex_available:platform",
         "com.avium.loshalshim",
     ],
-    visibility: ["//visibility:private"],
+    visibility: ["//packages/modules/LosHalShim:__subpackages__"],
+}
+
+// ===========================================================================
+// Hidden LineageOS Compatibility SDK Bridge (APEX runtime shared lib, NO APK)
+// ===========================================================================
+
+java_library {
+    name: "org.lineageos.platform",
+    srcs: [
+        "compat_sdk/java/**/*.java",
+        ":loshalshim-lineage-r-srcjar",
+    ],
+    static_libs: [
+        "org.avium.loshalshim",
+    ],
+    libs: [
+        "framework",
+        "androidx.annotation_annotation",
+    ],
+    sdk_version: "core_platform",
+    system_ext_specific: true,
+    installable: true,
+    provides_uses_lib: "org.lineageos.platform",
+    apex_available: [
+        "//apex_available:platform",
+        "com.avium.loshalshim",
+    ],
+    visibility: ["//visibility:public"],
+}
+
+java_library {
+    name: "org.lineageos.platform.internal",
+    srcs: [
+        "compat_sdk/preference/**/*.java",
+    ],
+    static_libs: [
+        "org.lineageos.platform",
+    ],
+    libs: [
+        "framework",
+        "androidx.annotation_annotation",
+        "androidx.preference_preference",
+        "SettingsLibMainSwitchPreference",
+        "SettingsLibSettingsTheme",
+    ],
+    sdk_version: "core_platform",
+    system_ext_specific: true,
+    visibility: ["//visibility:public"],
+}
+
+prebuilt_etc {
+    name: "org.lineageos.platform.xml",
+    src: "permissions/org.lineageos.platform.xml",
+    sub_dir: "permissions",
+    system_ext_specific: true,
 }
 
 // ===========================================================================
@@ -158,7 +240,7 @@ java_library {
         "platform_service_defaults",
     ],
     static_libs: [
-        "org.avium.loshalshim",
+        "org.lineageos.platform",
     ],
     libs: [
         "framework",
@@ -236,7 +318,10 @@ android_app {
         "res/res",
     ],
     export_package_resources: true,
-    apex_available: ["com.avium.loshalshim"],
+    apex_available: [
+        "//apex_available:platform",
+        "com.avium.loshalshim",
+    ],
     system_ext_specific: true,
     updatable: false,
 }
@@ -255,12 +340,16 @@ apex {
     systemserverclasspath_fragments: [
         "com.avium.loshalshim-systemserverclasspath-fragment",
     ],
+    java_libs: [
+        "org.lineageos.platform",
+    ],
     apps: [
         "LosHalShimRes",
     ],
     required: [
         "LosHalShimSettings",
         "framework_compatibility_matrix.loshalshim.xml",
+        "org.lineageos.platform.xml",
     ],
 }
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 The AviumUI Project
+     SPDX-License-Identifier: Apache-2.0 -->
+<permissions>
+    <library name="org.lineageos.platform"
+             file="/apex/com.avium.loshalshim/javalib/org.lineageos.platform.jar" />
+    <library name="org.lineageos.platform.internal"
+             file="/apex/com.avium.loshalshim/javalib/org.lineageos.platform.jar" />
+    <feature name="org.lineageos.hardware" />
+    <feature name="org.lineageos.livedisplay" />
+    <feature name="org.lineageos.health" />
+    <feature name="org.lineageos.powershare" />
+    <feature name="org.lineageos.accessories" />
+    <feature name="org.lineageos.settings" />
+</permissions>

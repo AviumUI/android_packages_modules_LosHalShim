@@ -17,6 +17,7 @@ import android.util.Log;
 import android.util.SparseArray;
 import android.util.Xml;
 
+import org.avium.internal.loshalshim.LosHalShimSettingsInternal;
 import org.avium.loshalshim.providers.LineageSettings;
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlSerializer;
@@ -65,6 +66,8 @@ public final class LosHalShimSettingsStore {
     private static final SparseArray<Map<String, String>> sCache = new SparseArray<>();
     private static final CopyOnWriteArrayList<ListenerEntry> sListeners =
             new CopyOnWriteArrayList<>();
+    private static final CopyOnWriteArrayList<LosHalShimSettingsInternal.Listener>
+            sInternalListeners = new CopyOnWriteArrayList<>();
 
     private LosHalShimSettingsStore() {
     }
@@ -164,6 +167,30 @@ public final class LosHalShimSettingsStore {
         }
     }
 
+    public static int getInt(String key, int def, int userId) {
+        final String value = getString(key, userId);
+        if (value == null) {
+            return def;
+        }
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    public static float getFloat(String key, float def, int userId) {
+        final String value = getString(key, userId);
+        if (value == null) {
+            return def;
+        }
+        try {
+            return Float.parseFloat(value);
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
     public static boolean putString(String key, String value, int userId) {
         if (key == null) return false;
         int resolved = resolveUserId(userId);
@@ -178,7 +205,7 @@ public final class LosHalShimSettingsStore {
             ok = persistLocked(resolved, map);
         }
         if (ok) {
-            notifyListeners(key);
+            notifyListeners(key, resolved);
         }
         return ok;
     }
@@ -206,7 +233,19 @@ public final class LosHalShimSettingsStore {
         }
     }
 
-    private static void notifyListeners(String key) {
+    public static void registerInternalListener(LosHalShimSettingsInternal.Listener listener) {
+        if (listener != null) {
+            sInternalListeners.addIfAbsent(listener);
+        }
+    }
+
+    public static void unregisterInternalListener(LosHalShimSettingsInternal.Listener listener) {
+        if (listener != null) {
+            sInternalListeners.remove(listener);
+        }
+    }
+
+    private static void notifyListeners(String key, int resolvedUserId) {
         final Uri uri = LineageSettings.System.getUriFor(key);
         for (ListenerEntry entry : sListeners) {
             if (entry.keys.contains(key)) {
@@ -215,6 +254,13 @@ public final class LosHalShimSettingsStore {
                 } else {
                     entry.listener.onSettingChanged(uri);
                 }
+            }
+        }
+        for (LosHalShimSettingsInternal.Listener listener : sInternalListeners) {
+            try {
+                listener.onSettingChanged(key, resolvedUserId);
+            } catch (Throwable t) {
+                Log.w(TAG, "Internal settings listener failed for key " + key, t);
             }
         }
     }
