@@ -23,6 +23,7 @@ import android.util.Log;
 import com.android.server.LocalServices;
 import com.android.server.display.color.DisplayTransformManager;
 
+import org.avium.internal.loshalshim.LosHalShimSettingsInternal;
 import org.avium.loshalshim.app.LineageContextConstants;
 import org.avium.loshalshim.hardware.ILineageHardwareService;
 import org.avium.loshalshim.hardware.LineageHardwareManager;
@@ -281,8 +282,37 @@ public class LineageHardwareService extends LineageSystemService {
         }
     }
 
+    private final LosHalShimSettingsInternal mLocalSettingsService =
+            new LosHalShimSettingsInternal() {
+                @Override
+                public String getString(String key, int userId) {
+                    return LosHalShimSettingsStore.getString(key, userId);
+                }
+
+                @Override
+                public int getInt(String key, int def, int userId) {
+                    return LosHalShimSettingsStore.getInt(key, def, userId);
+                }
+
+                @Override
+                public float getFloat(String key, float def, int userId) {
+                    return LosHalShimSettingsStore.getFloat(key, def, userId);
+                }
+
+                @Override
+                public void registerListener(Listener listener) {
+                    LosHalShimSettingsStore.registerInternalListener(listener);
+                }
+
+                @Override
+                public void unregisterListener(Listener listener) {
+                    LosHalShimSettingsStore.unregisterInternalListener(listener);
+                }
+            };
+
     @Override
     public void onStart() {
+        publishLocalService(LosHalShimSettingsInternal.class, mLocalSettingsService);
         publishBinderService(LineageContextConstants.LINEAGE_HARDWARE_SERVICE, mService);
     }
 
